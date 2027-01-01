@@ -68,6 +68,7 @@ object Prefs {
     }
 
     fun setCustomApps(c: Context, list: List<CustomApp>) {
+        if (!canReadList(c, "custom_apps")) return
         val arr = JSONArray()
         for (a in list) {
             arr.put(JSONObject().put("pkg", a.pkg).put("label", a.label))
@@ -91,12 +92,37 @@ object Prefs {
     }
 
     fun setContacts(c: Context, list: List<Contact>) {
+        if (!canReadList(c, "contacts")) return
         val arr = JSONArray()
         for (k in list) {
             arr.put(JSONObject().put("id", k.id).put("name", k.name).put("number", k.number))
         }
         sp(c).edit().putString("contacts", arr.toString()).apply()
     }
+
+    /** Evita sobrescribir listas antiguas si su contenido no se puede interpretar. */
+    private fun canReadList(c: Context, key: String): Boolean = try {
+        val arr = JSONArray(sp(c).getString(key, "[]") ?: "[]")
+        for (i in 0 until arr.length()) {
+            val item = arr.getJSONObject(i)
+            if (key == "contacts") {
+                item.getLong("id")
+                item.getString("name")
+                item.getString("number")
+            } else {
+                item.getString("pkg")
+                item.getString("label")
+            }
+        }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Indicador nuevo: no modifica preferencias de versiones anteriores. */
+    fun scrollHint(c: Context): Boolean = sp(c).getBoolean("scroll_hint", true)
+    fun setScrollHint(c: Context, v: Boolean) =
+        sp(c).edit().putBoolean("scroll_hint", v).apply()
 
     /** Último tiempo descargado (JSON) y última posición conocida. */
     fun weather(c: Context): String? = sp(c).getString("weather", null)
