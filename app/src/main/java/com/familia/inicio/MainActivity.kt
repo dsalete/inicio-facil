@@ -119,10 +119,18 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Prefs.background(this@MainActivity))
+            setBackgroundColor(Color.rgb(24, 25, 27))
+            setPadding(dp(20), dp(14), dp(20), dp(18))
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = ContactUi.rounded(Color.rgb(246, 247, 250), dp(34))
+            setPadding(dp(16), dp(20), dp(16), dp(18))
+            elevation = dp(3).toFloat()
         }
 
-        // Fecha encima de la hora.
+        // Fecha encima de la hora dentro de la tarjeta clara.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -130,13 +138,13 @@ class MainActivity : Activity() {
         val time = TextView(this).apply {
             textSize = if (landscape) 56f else 84f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (Color.luminance(Prefs.background(this@MainActivity)) > 0.179f) Color.BLACK else Color.WHITE)
+            setTextColor(Color.rgb(24, 35, 54))
             gravity = Gravity.CENTER
             includeFontPadding = false
         }
         val date = TextView(this).apply {
             textSize = 28f * scale
-            setTextColor(if (Color.luminance(Prefs.background(this@MainActivity)) > 0.179f) Color.BLACK else Color.WHITE)
+            setTextColor(Color.rgb(24, 35, 54))
             gravity = Gravity.CENTER
         }
         header.addView(date)
@@ -144,13 +152,42 @@ class MainActivity : Activity() {
         timeView = time
         dateView = date
         updateClock()
-        root.addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            setMargins(0, dp(8), 0, dp(10))
+        card.addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            setMargins(0, dp(0), 0, dp(2))
         })
+
+        val weather = Weather.cached(this)
+        val weatherInfo = weather?.let { Weather.info(it.code, it.isDay) }
+        val weatherLine = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(18))
+        }
+        val weatherIcon = TextView(this).apply {
+            text = weatherInfo?.first ?: "☀️"
+            textSize = 24f
+            gravity = Gravity.CENTER
+        }
+        val weatherTemp = TextView(this).apply {
+            text = weather?.let { "${it.temp}°" } ?: "--°"
+            textSize = 28f * scale
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(24, 35, 54))
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        val weatherDescription = TextView(this).apply {
+            text = weatherInfo?.second ?: if (Weather.hasPermission(this@MainActivity)) "Sin datos" else "Activar tiempo"
+            textSize = 18f * scale
+            setTextColor(Color.rgb(93, 103, 119))
+        }
+        weatherLine.addView(weatherIcon)
+        weatherLine.addView(weatherTemp)
+        weatherLine.addView(weatherDescription)
+        card.addView(weatherLine, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // Todas las tarjetas en una cuadrícula desplazable; Ajustes siempre al final.
         val cols = if (landscape) 4 else 2
-        val items = Tiles.ordered(this).filter { Prefs.visible(this, it.id) } + Tiles.settings
+        val items = Tiles.ordered(this).filter { it.id != "tiempo" && Prefs.visible(this, it.id) } + Tiles.settings
         val rowsUsed = maxOf(1, (items.size + cols - 1) / cols)
 
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -169,10 +206,11 @@ class MainActivity : Activity() {
                     row.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
                 }
             }
-            grid.addView(row, LinearLayout.LayoutParams(MATCH, dp(if (landscape) 160 else 176)))
+            grid.addView(row, LinearLayout.LayoutParams(MATCH, dp(if (landscape) 160 else 146)))
         }
-        root.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            setMargins(dp(6), 0, dp(6), dp(6))
+        card.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            setMargins(0, dp(14), 0, dp(12))
         })
 
         scroll.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
@@ -188,7 +226,7 @@ class MainActivity : Activity() {
             text = "⌄⌄  Desliza hacia abajo"
             textSize = 18f
             gravity = Gravity.CENTER
-            setTextColor(if (Color.luminance(Prefs.background(this@MainActivity)) > 0.179f) Color.BLACK else Color.WHITE)
+            setTextColor(Color.rgb(213, 218, 228))
             visibility = View.INVISIBLE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -250,7 +288,7 @@ class MainActivity : Activity() {
     /** Un botón: icono grande (el original de la app) arriba y el nombre debajo, siempre visibles. */
     private fun tileView(t: Tile, scale: Float): View {
         if (t.id == "tiempo") return weatherTile(t, scale)
-        val tileColor = if (t.id == Tiles.settings.id) Prefs.accent(this) else t.color
+        val tileColor = Color.rgb(255, 255, 255)
         val bg = ContactUi.rounded(tileColor, dp(24))
         val ripple = RippleDrawable(
             ColorStateList.valueOf(Color.argb(90, 255, 255, 255)), bg, null
@@ -294,7 +332,7 @@ class MainActivity : Activity() {
         label.text = t.label
         label.textSize = 22f * scale
         label.setTypeface(label.typeface, Typeface.BOLD)
-        label.setTextColor(if (Color.luminance(tileColor) > 0.179f) Color.BLACK else Color.WHITE)
+        label.setTextColor(Color.rgb(29, 34, 43))
         label.gravity = Gravity.CENTER
         label.maxLines = 1
         label.ellipsize = TextUtils.TruncateAt.END
@@ -318,7 +356,7 @@ class MainActivity : Activity() {
             emoji = t.emoji
             name = if (Weather.hasPermission(this)) "Tiempo" else "Activar"
         }
-        val bg = ContactUi.rounded(t.color, dp(24))
+        val bg = ContactUi.rounded(Color.rgb(255, 255, 255), dp(24))
         val ripple = RippleDrawable(
             ColorStateList.valueOf(Color.argb(90, 255, 255, 255)), bg, null
         )
@@ -340,7 +378,7 @@ class MainActivity : Activity() {
         temp.text = if (w != null) "${w.temp}°" else "--"
         temp.textSize = 40f * scale
         temp.setTypeface(temp.typeface, Typeface.BOLD)
-        temp.setTextColor(Color.WHITE)
+        temp.setTextColor(Color.rgb(29, 34, 43))
         temp.gravity = Gravity.CENTER
         temp.maxLines = 1
         temp.includeFontPadding = false
@@ -350,7 +388,7 @@ class MainActivity : Activity() {
         label.text = name
         label.textSize = 22f * scale
         label.setTypeface(label.typeface, Typeface.BOLD)
-        label.setTextColor(Color.WHITE)
+        label.setTextColor(Color.rgb(29, 34, 43))
         label.gravity = Gravity.CENTER
         label.maxLines = 1
         label.ellipsize = TextUtils.TruncateAt.END
