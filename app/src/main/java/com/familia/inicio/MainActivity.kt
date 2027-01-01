@@ -37,7 +37,7 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 private val DAYS = arrayOf("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")
 private val MONTHS = arrayOf(
-    "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
 )
 
 class MainActivity : Activity() {
@@ -102,13 +102,16 @@ class MainActivity : Activity() {
             Locale.US, "%02d:%02d",
             cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
         )
-        dateView?.text = "${DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]} " +
-            "${cal.get(Calendar.DAY_OF_MONTH)} ${MONTHS[cal.get(Calendar.MONTH)]}"
+        dateView?.text = "${DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]}, " +
+            "${cal.get(Calendar.DAY_OF_MONTH)} de ${MONTHS[cal.get(Calendar.MONTH)]}"
     }
 
     private fun buildScreen() {
         val scale = Prefs.textScalePercent(this) / 100f
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val surface = Prefs.background(this)
+        val ink = if (Color.luminance(surface) > 0.179f) ContactUi.ink else Color.WHITE
+        ContactUi.applyBars(this, surface)
 
         hintAnimator?.cancel()
         hintAnimator = null
@@ -119,15 +122,13 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(24, 25, 27))
-            setPadding(dp(20), dp(14), dp(20), dp(18))
+            setBackgroundColor(surface)
+            setPadding(dp(10), 0, dp(10), dp(6))
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = ContactUi.rounded(Color.rgb(246, 247, 250), dp(34))
-            setPadding(dp(16), dp(20), dp(16), dp(18))
-            elevation = dp(3).toFloat()
+            setPadding(0, dp(12), 0, dp(6))
         }
 
         // Fecha encima de la hora dentro de la tarjeta clara.
@@ -136,15 +137,15 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val time = TextView(this).apply {
-            textSize = if (landscape) 56f else 84f
+            textSize = if (landscape) 56f else 92f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(24, 35, 54))
+            setTextColor(ink)
             gravity = Gravity.CENTER
             includeFontPadding = false
         }
         val date = TextView(this).apply {
-            textSize = 28f * scale
-            setTextColor(Color.rgb(24, 35, 54))
+            textSize = 22f * scale
+            setTextColor(ink)
             gravity = Gravity.CENTER
         }
         header.addView(date)
@@ -172,18 +173,19 @@ class MainActivity : Activity() {
             text = weather?.let { "${it.temp}°" } ?: "--°"
             textSize = 28f * scale
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(24, 35, 54))
+            setTextColor(ink)
             setPadding(dp(8), 0, dp(8), 0)
         }
         val weatherDescription = TextView(this).apply {
             text = weatherInfo?.second ?: if (Weather.hasPermission(this@MainActivity)) "Sin datos" else "Activar tiempo"
             textSize = 18f * scale
-            setTextColor(Color.rgb(93, 103, 119))
+            setTextColor(if (Color.luminance(surface) > 0.179f) ContactUi.soft else Color.LTGRAY)
         }
         weatherLine.addView(weatherIcon)
         weatherLine.addView(weatherTemp)
         weatherLine.addView(weatherDescription)
-        card.addView(weatherLine, LinearLayout.LayoutParams(MATCH, WRAP))
+        weatherLine.setOnClickListener { startActivity(Intent(this, WeatherActivity::class.java)) }
+        if (Prefs.visible(this, "tiempo")) card.addView(weatherLine, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // Todas las tarjetas en una cuadrícula desplazable; Ajustes siempre al final.
         val cols = if (landscape) 4 else 2
@@ -206,38 +208,57 @@ class MainActivity : Activity() {
                     row.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
                 }
             }
-            grid.addView(row, LinearLayout.LayoutParams(MATCH, dp(if (landscape) 160 else 146)))
+            grid.addView(row, LinearLayout.LayoutParams(MATCH, dp(if (landscape) 146 else (resources.configuration.screenWidthDp * 0.40f).toInt().coerceIn(132, 170))))
         }
         card.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP))
         root.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            setMargins(0, dp(14), 0, dp(12))
+            setMargins(0, 0, 0, 0)
         })
 
         scroll.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
         homeScroll = scroll
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Prefs.background(this@MainActivity))
+            setBackgroundColor(surface)
             fitsSystemWindows = true
         }
         scroll.fitsSystemWindows = false
         screen.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        val hint = TextView(this).apply {
-            text = "⌄⌄  Desliza hacia abajo"
-            textSize = 18f
+        val hint = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(213, 218, 228))
             visibility = View.INVISIBLE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        hint.addView(TextView(this).apply {
+            text = "Desliza hacia abajo"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(if (Color.luminance(surface) > 0.179f) ContactUi.soft else Color.WHITE)
+        })
+        val arrows = object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Prefs.accent(this@MainActivity)
+                strokeWidth = dp(3).toFloat()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                val x = width / 2f
+                for (y in listOf(dp(3).toFloat(), dp(12).toFloat())) {
+                    canvas.drawLine(x-dp(10),y,x,y+dp(8),paint)
+                    canvas.drawLine(x,y+dp(8),x+dp(10),y,paint)
+                }
+            }
+        }
+        hint.addView(arrows, LinearLayout.LayoutParams(MATCH, dp(26)))
         if (Prefs.scrollHint(this)) {
-            screen.addView(hint, LinearLayout.LayoutParams(MATCH, dp(36)))
+            screen.addView(hint, LinearLayout.LayoutParams(MATCH, dp(54)))
             fun updateHint() {
                 if (homeScroll !== scroll || !resumed) return
                 val show = scroll.canScrollVertically(1)
                 hint.visibility = if (show) View.VISIBLE else View.INVISIBLE
                 if (show && hintAnimator == null) {
-                    hintAnimator = ObjectAnimator.ofFloat(hint, "translationY", 0f, dp(4).toFloat()).apply {
+                    hintAnimator = ObjectAnimator.ofFloat(arrows, "translationY", 0f, dp(3).toFloat()).apply {
                         duration = 700
                         repeatCount = ValueAnimator.INFINITE
                         repeatMode = ValueAnimator.REVERSE
@@ -246,11 +267,12 @@ class MainActivity : Activity() {
                 } else if (!show) {
                     hintAnimator?.cancel()
                     hintAnimator = null
-                    hint.translationY = 0f
+                    arrows.translationY = 0f
                 }
             }
             scroll.setOnScrollChangeListener { _, _, _, _, _ -> updateHint() }
             scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateHint() }
+            scroll.post { updateHint() }
         }
         setContentView(screen)
         scroll.post { if (homeScroll === scroll) scroll.scrollTo(0, previousScroll) }
@@ -291,7 +313,7 @@ class MainActivity : Activity() {
         val tileColor = Color.rgb(255, 255, 255)
         val bg = ContactUi.rounded(tileColor, dp(24))
         val ripple = RippleDrawable(
-            ColorStateList.valueOf(Color.argb(90, 255, 255, 255)), bg, null
+            ColorStateList.valueOf(Color.argb(24, 0, 0, 0)), bg, null
         )
         val icon: Drawable? = try {
             t.iconOf?.invoke(this)
@@ -303,7 +325,7 @@ class MainActivity : Activity() {
         tile.orientation = LinearLayout.VERTICAL
         tile.gravity = Gravity.CENTER_HORIZONTAL
         tile.background = ripple
-        tile.elevation = dp(4).toFloat()
+        tile.elevation = 0f
         tile.setPadding(dp(8), dp(10), dp(8), dp(8))
 
         // Icono centrado en un cuadrado de color, como en el boceto aprobado.
@@ -311,7 +333,7 @@ class MainActivity : Activity() {
         val iconSurface = FrameLayout(this).apply {
             background = ContactUi.rounded(t.color, dp(18))
         }
-        val iconSide = minOf(dp(82), dp(96))
+        val iconSide = dp(72)
         if (icon != null) {
             val iv = ImageView(this).apply {
                 setImageDrawable(icon)
@@ -322,6 +344,9 @@ class MainActivity : Activity() {
             }
             val iconSize = (iconSide * 0.68f).toInt()
             iconSurface.addView(iv, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        } else if (ContactUi.tileGlyph(this, t) != null) {
+            val glyphSide = (iconSide * 0.60f).toInt()
+            iconSurface.addView(ContactUi.tileGlyph(this, t)!!, FrameLayout.LayoutParams(glyphSide, glyphSide, Gravity.CENTER))
         } else {
             val tv = TextView(this).apply {
                 text = t.emoji
@@ -336,8 +361,8 @@ class MainActivity : Activity() {
 
         val label = TextView(this)
         label.text = t.label
-        label.textSize = 22f * scale
-        label.setTypeface(label.typeface, Typeface.BOLD)
+        label.textSize = 20f * scale
+        label.setTypeface(label.typeface, Typeface.NORMAL)
         label.setTextColor(Color.rgb(29, 34, 43))
         label.gravity = Gravity.CENTER
         label.maxLines = 1

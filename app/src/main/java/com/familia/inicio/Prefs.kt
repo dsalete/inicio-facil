@@ -139,8 +139,8 @@ object Prefs {
         false
     }
 
-    val DEFAULT_BACKGROUND = 0xFFFFF8E1.toInt()
-    val DEFAULT_ACCENT = 0xFF6D4C41.toInt()
+    val DEFAULT_BACKGROUND = 0xFFF2F3F7.toInt()
+    val DEFAULT_ACCENT = 0xFF327BC9.toInt()
 
     fun background(c: Context): Int = sp(c).getInt("appearance_background", DEFAULT_BACKGROUND)
     fun accent(c: Context): Int = sp(c).getInt("appearance_accent", DEFAULT_ACCENT)
@@ -171,7 +171,7 @@ object Prefs {
         sp(c).getString("tile_emoji_$id", fallback) ?: fallback
     fun tileColor(c: Context, id: String, fallback: Int): Int =
         sp(c).getInt("tile_color_$id", fallback)
-    fun tileOriginal(c: Context, id: String): Boolean = sp(c).getBoolean("tile_original_$id", true)
+    fun tileOriginal(c: Context, id: String): Boolean = sp(c).getBoolean("tile_original_$id", id.startsWith("app:"))
     fun setTileStyle(c: Context, id: String, name: String, emoji: String, color: Int, original: Boolean) =
         sp(c).edit().putString("tile_name_$id", name).putString("tile_emoji_$id", emoji)
             .putInt("tile_color_$id", color).putBoolean("tile_original_$id", original).apply()

@@ -27,14 +27,21 @@ class WeatherActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ContactUi.applyBars(this, Prefs.DEFAULT_BACKGROUND)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Prefs.DEFAULT_BACKGROUND); fitsSystemWindows = true }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        top.addView(text("Tiempo", 26f, true).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(text("← Volver", 20f, true, "#FFFFFF").apply { background = ContactUi.rounded(Prefs.accent(this@WeatherActivity), dp(16)); setOnClickListener { finish() } }, LinearLayout.LayoutParams(dp(115), dp(52)))
+        root.addView(top)
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Color.parseColor("#E3F2FD"))
+        scroll.setBackgroundColor(Prefs.DEFAULT_BACKGROUND)
         scroll.fitsSystemWindows = true
         box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(16), dp(20), dp(20))
         scroll.addView(box, ViewGroup.LayoutParams(MATCH, WRAP))
-        setContentView(scroll)
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        setContentView(root)
     }
 
     override fun onResume() {
@@ -57,7 +64,7 @@ class WeatherActivity : Activity() {
         render()
     }
 
-    private fun text(s: String, size: Float, bold: Boolean = false, color: String = "#0D47A1") =
+    private fun text(s: String, size: Float, bold: Boolean = false, color: String = "#182336") =
         TextView(this).apply {
             text = s
             textSize = size
@@ -121,11 +128,5 @@ class WeatherActivity : Activity() {
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) }
             )
         }
-        box.addView(Button(this).apply {
-            text = "Volver"
-            textSize = 24f
-            minimumHeight = dp(72)
-            setOnClickListener { finish() }
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(20) })
     }
 }

@@ -115,7 +115,20 @@ class ContactsActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    private fun secondaryHeader(title: String, onBack: () -> Unit): View = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(TextView(this@ContactsActivity).apply {
+            text = title
+            textSize = 26f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContactUi.ink)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(button("← Volver", Prefs.accent(this@ContactsActivity), onBack),
+            LinearLayout.LayoutParams(dp(130), dp(52)))
+    }
+
     private fun build() {
+        ContactUi.applyBars(this, Prefs.background(this))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Prefs.background(this@ContactsActivity))
@@ -162,14 +175,14 @@ class ContactsActivity : Activity() {
     }
 
     private fun showAgenda() {
+        ContactUi.applyBars(this, Prefs.DEFAULT_BACKGROUND)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Prefs.DEFAULT_BACKGROUND)
             fitsSystemWindows = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        root.addView(button("Agenda   ·   ← Volver", Prefs.accent(this)) { build() },
-            LinearLayout.LayoutParams(MATCH, dp(52)))
+        root.addView(secondaryHeader("Contactos") { build() }, LinearLayout.LayoutParams(MATCH, WRAP))
         val search = android.widget.EditText(this).apply {
             hint = "Buscar contacto"
             setSingleLine(true)
@@ -207,7 +220,8 @@ class ContactsActivity : Activity() {
                     }
                     val row = LinearLayout(this).apply {
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(8), 0, dp(8))
+                        background = ContactUi.rounded(Color.WHITE, dp(14))
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
                     }
                     row.addView(ContactUi.avatar(this, k, dp(48)), LinearLayout.LayoutParams(dp(48), dp(48)))
                     row.addView(TextView(this).apply {
@@ -218,7 +232,7 @@ class ContactsActivity : Activity() {
                     }, LinearLayout.LayoutParams(0, WRAP, 1f))
                     row.addView(TextView(this).apply { text = "☎"; textSize = 26f; setTextColor(0xFF1565C0.toInt()) })
                     row.setOnClickListener { confirm(k) }
-                    rows.addView(row)
+                    rows.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(6) })
                 }
         }
         search.addTextChangedListener(object : android.text.TextWatcher {
@@ -231,14 +245,14 @@ class ContactsActivity : Activity() {
     }
 
     private fun showDialer() {
+        ContactUi.applyBars(this, Prefs.DEFAULT_BACKGROUND)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Prefs.DEFAULT_BACKGROUND)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        root.addView(button("Marcar   ·   ← Volver", Prefs.accent(this)) { build() },
-            LinearLayout.LayoutParams(MATCH, dp(52)))
+        root.addView(secondaryHeader("Marcar") { build() }, LinearLayout.LayoutParams(MATCH, WRAP))
         var number = ""
         val field = TextView(this).apply {
             setSingleLine(true)
@@ -303,6 +317,7 @@ class ContactsActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            background = ContactUi.rounded(0xFFDCE7F4.toInt(), dp(20))
             setPadding(dp(16), dp(20), dp(16), dp(8))
             addView(
                 ContactUi.avatar(context, k, size),
@@ -312,7 +327,7 @@ class ContactsActivity : Activity() {
                 text = "¿Quieres llamar a ${k.alias.ifBlank { k.name }}?"
                 textSize = 26f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor("#3E2723"))
+                setTextColor(ContactUi.ink)
                 gravity = Gravity.CENTER
                 setPadding(0, dp(14), 0, 0)
             })

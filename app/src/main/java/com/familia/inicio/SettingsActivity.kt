@@ -52,8 +52,8 @@ class SettingsActivity : Activity() {
     private lateinit var header: LinearLayout
     private var urlInput: EditText? = null
 
-    private val ink = Color.parseColor("#3E2723")
-    private val soft = Color.parseColor("#5D4037")
+    private val ink = ContactUi.ink
+    private val soft = ContactUi.soft
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -191,7 +191,7 @@ class SettingsActivity : Activity() {
             chip.gravity = Gravity.CENTER
             chip.setTextColor(if (on && Color.luminance(Prefs.accent(this)) <= 0.179f) Color.WHITE else ink)
             chip.background = ContactUi.rounded(
-                if (on) Prefs.accent(this) else Color.parseColor("#EFEBE9"), dp(16)
+                if (on) Prefs.accent(this) else Color.parseColor("#ECEEF3"), dp(16)
             )
             chip.setOnClickListener {
                 onPick(i)
@@ -217,13 +217,14 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ContactUi.applyBars(this, Prefs.DEFAULT_BACKGROUND)
         val pad = dp(14)
         box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
         scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            setBackgroundColor(Prefs.DEFAULT_BACKGROUND)
             fitsSystemWindows = true
             addView(box)
         }
@@ -234,7 +235,7 @@ class SettingsActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            setBackgroundColor(Prefs.DEFAULT_BACKGROUND)
             fitsSystemWindows = true
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -540,6 +541,9 @@ class SettingsActivity : Activity() {
             iv.scaleType = ImageView.ScaleType.FIT_CENTER
             iv.setPadding(dp(4), dp(4), dp(4), dp(4))
             frame.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
+        } else if (ContactUi.tileGlyph(this, t) != null) {
+            val size = dp(44)
+            frame.addView(ContactUi.tileGlyph(this, t)!!, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         } else {
             val tv = TextView(this)
             tv.text = if (t.emoji.isNotEmpty()) t.emoji else t.label.take(1)

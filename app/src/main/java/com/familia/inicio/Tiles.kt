@@ -121,30 +121,34 @@ object Tiles {
         Tile("tiempo", "Tiempo", "🌤️", 0xFF0277BD.toInt()) { c ->
             Intent(c, WeatherActivity::class.java)
         },
-        Tile("camara", "Cámara", "📷", 0xFF37474F.toInt(),
+        Tile("camara", "Cámara", "📷", 0xFF53647A.toInt(),
             iconOf = { c -> handlerIcon(c, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
         ) {
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
         },
-        Tile("fotos", "Fotos", "🖼️", 0xFF1565C0.toInt(),
+        Tile("fotos", "Fotos", "🖼️", 0xFFB36EB6.toInt(),
             iconOf = { c -> appIcon(c, "com.google.android.apps.photos") }
         ) { c ->
             app(c, "com.google.android.apps.photos")
         },
-        Tile("whatsapp", "WhatsApp", "💬", 0xFF2E7D32.toInt(),
+        Tile("whatsapp", "WhatsApp", "💬", 0xFF1EA66C.toInt(),
             iconOf = { c -> appIcon(c, "com.whatsapp") }
         ) { c ->
             app(c, "com.whatsapp")
         },
-        Tile("juegos", "Juegos", "🧩", 0xFF6A1B9A.toInt(),
+        Tile("juegos", "Juegos", "🧩", 0xFFD99034.toInt(),
             iconOf = { c -> GameIcon.of(c) }
         ) { c ->
             Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.gamesUrl(c)))
         },
-        Tile("llamar", "Llamar", "📞", 0xFF00796B.toInt(),
+        Tile("llamar", "Llamar", "📞", 0xFF327BC9.toInt(),
             iconOf = { c -> dialerIcon(c) }
         ) { c ->
             Intent(c, ContactsActivity::class.java)
+        },
+        Tile("internet", "Internet", "🌐", 0xFF327BC9.toInt()) { c ->
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).takeIf { it.resolveActivity(c.packageManager) != null }
+                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
         },
         Tile("youtube", "YouTube", "▶️", 0xFFC62828.toInt(),
             iconOf = { c -> appIcon(c, "com.google.android.youtube") }
@@ -166,7 +170,7 @@ object Tiles {
             val launch = if (p != null) c.packageManager.getLaunchIntentForPackage(p) else null
             launch ?: Intent(AlarmClock.ACTION_SHOW_ALARMS)
         }
-    )
+    ).sortedBy { listOf("llamar", "whatsapp", "camara", "fotos", "internet", "juegos", "youtube", "alarmas", "tiktok", "tiempo").indexOf(it.id) }
 
     /** Botón de Ajustes: siempre el último de todos y no se puede ocultar ni mover. */
     val settings = Tile("ajustes", "Ajustes", "⚙️", 0xFF546E7A.toInt()) { null }
