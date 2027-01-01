@@ -5,7 +5,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Un contacto elegido para la pantalla «Llamar». La foto se lee de la agenda al mostrarlo. */
-class Contact(val id: Long, val name: String, val number: String)
+class Contact(val id: Long, val name: String, val number: String, val alias: String = "") {
+    val favoriteName: String get() = alias.ifBlank { name }.uppercase()
+}
 
 /** Una app instalada que se ha añadido a la pantalla de inicio desde Ajustes. */
 class CustomApp(val pkg: String, val label: String)
@@ -83,7 +85,7 @@ object Prefs {
             val arr = JSONArray(sp(c).getString("contacts", "[]") ?: "[]")
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(Contact(o.getLong("id"), o.getString("name"), o.getString("number")))
+                out.add(Contact(o.getLong("id"), o.getString("name"), o.getString("number"), o.optString("alias", "")))
             }
         } catch (e: Exception) {
             // Si algo falla al leer, se empieza con la lista vacía.
@@ -95,7 +97,7 @@ object Prefs {
         if (!canReadList(c, "contacts")) return
         val arr = JSONArray()
         for (k in list) {
-            arr.put(JSONObject().put("id", k.id).put("name", k.name).put("number", k.number))
+            arr.put(JSONObject().put("id", k.id).put("name", k.name).put("number", k.number).put("alias", k.alias))
         }
         sp(c).edit().putString("contacts", arr.toString()).apply()
     }
