@@ -862,7 +862,22 @@ class SettingsActivity : Activity() {
                 Prefs.setVisible(this@SettingsActivity, "tiempo", value)
             }
         })
-        p.addView(label("Ubicación del teléfono · Temperatura en °C", 16f))
+        val fixed = Prefs.fixedPlace(this)
+        p.addView(label(if (fixed.isBlank()) "Ubicación automática · °C" else "$fixed · °C", 16f))
+        p.addView(bigButton("Elegir localidad", Prefs.accent(this)) {
+            val input = EditText(this).apply { hint = "Localidad, provincia"; setText(fixed); setSingleLine(true) }
+            AlertDialog.Builder(this).setTitle("Localidad fija").setView(input)
+                .setPositiveButton("Guardar") { _, _ ->
+                    Prefs.setFixedPlace(this, input.text.toString().trim())
+                    Weather.refresh(this, true) { if (!isFinishing) render() }
+                    render()
+                }.setNegativeButton("Cancelar", null).show()
+        })
+        if (fixed.isNotBlank()) p.addView(bigButton("Usar ubicación automática", Prefs.accent(this)) {
+            Prefs.setFixedPlace(this, "")
+            Weather.refresh(this, true) { if (!isFinishing) render() }
+            render()
+        })
         if (Manifest.permission.ACCESS_COARSE_LOCATION in missingPermissions()) {
             p.addView(bigButton("Permitir ubicación", Prefs.accent(this)) {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), reqPerm)
