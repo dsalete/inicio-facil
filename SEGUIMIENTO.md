@@ -80,3 +80,7 @@ P03–P04 antes de implementación. 01/07/17/24 antes de pantallas. 19/20/45 jun
 - Los valores de ejemplo de los bocetos no son datos reales ni restricciones definitivas.
 
 - Validación de referencia: ejecución 53144268428, versión 1.0.8, compilación y firma correctas, publicación omitida. P03 y P04 parcialmente verificadas; falta inventario de preferencias y recuperación. Sin pruebas en dispositivo.
+
+## Inventario de preferencias verificado en Prefs.kt
+Almacén privado SharedPreferences inicio. Mantener claves y tipos: pin (String), show_<id> (Boolean), text_size (Int 0/1/2), debounce_ms (Long, milisegundos), games_url (String), update_auto (Boolean), update_last_check (Long), tile_order (String CSV), custom_apps (JSON con pkg/label), contacts (JSON con id/name/number), weather (String JSON), lat/lon (Long bits Double), game_icon_stamp (String).
+Migración propuesta: añadir claves nuevas sin borrar las anteriores; alias opcional por contacto, metadatos de accesos separados, tamaño porcentual nuevo con equivalencia de los tres valores antiguos tras revisar UI. Mantener URL de Juegos y orden. No cambiar identificador ni firma. No registrar valores personales. Probar lectura de datos antiguos y escritura compatible. Los lectores JSON actuales silencian excepciones: no sobrescribir datos si la lectura falla. Recuperación: conservar APK estable y preparar compilación de código estable con versionCode superior si es necesario revertir; verificar compatibilidad de datos antes de instalar. No se ha probado aún actualización real ni recuperación.
