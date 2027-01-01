@@ -29,6 +29,17 @@ object Prefs {
     fun textSize(c: Context): Int = sp(c).getInt("text_size", 1)
     fun setTextSize(c: Context, v: Int) = sp(c).edit().putInt("text_size", v).apply()
 
+    /** Escala nueva compatible con los tres tamaños guardados por versiones anteriores. */
+    fun textScalePercent(c: Context): Int {
+        val prefs = sp(c)
+        if (prefs.contains("text_size_percent")) return prefs.getInt("text_size_percent", 100).coerceIn(80, 150)
+        return when (textSize(c)) { 0 -> 85; 2 -> 120; else -> 100 }
+    }
+    fun setTextScalePercent(c: Context, percent: Int) {
+        val rounded = (80 + (((percent.coerceIn(80, 150) - 80) + 2) / 5) * 5).coerceIn(80, 150)
+        sp(c).edit().putInt("text_size_percent", rounded).apply()
+    }
+
     /** Milisegundos durante los que se ignoran toques repetidos. */
     fun debounceMs(c: Context): Long = sp(c).getLong("debounce_ms", 1000L)
     fun setDebounceMs(c: Context, v: Long) = sp(c).edit().putLong("debounce_ms", v).apply()
