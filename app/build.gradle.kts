@@ -6,6 +6,7 @@ plugins {
 // En GitHub Actions: número de ejecución (sube solo en cada compilación) y clave de firma fija.
 val runNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val keystorePath: String? = System.getenv("KEYSTORE_FILE")
+val buildDate = java.time.Instant.now().toString()
 
 android {
     namespace = "com.familia.inicio"
@@ -17,7 +18,10 @@ android {
         targetSdk = 34
         versionCode = runNumber
         versionName = "1.0.$runNumber"
+        buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     signingConfigs {
         create("app") {
