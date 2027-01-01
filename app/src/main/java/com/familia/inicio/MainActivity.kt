@@ -24,6 +24,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Calendar
@@ -37,13 +38,11 @@ private val MONTHS = arrayOf(
     "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"
 )
 
-/** Botones por página en la pantalla de inicio. */
-private const val PER_PAGE = 8
-
 class MainActivity : Activity() {
 
     private var lastTap = 0L
-    private var page = 0
+    private var homeScroll: ScrollView? = null
+    private var savedScroll = 0
     private val handler = Handler(Looper.getMainLooper())
     private var timeView: TextView? = null
     private var dateView: TextView? = null
@@ -78,10 +77,11 @@ class MainActivity : Activity() {
         handler.removeCallbacks(ticker)
     }
 
-    // Al salir a otra app, la próxima vez que se vea Inicio empieza en la primera página.
+    // Al salir a otra app, Inicio vuelve arriba.
     override fun onStop() {
         super.onStop()
-        page = 0
+        savedScroll = 0
+        homeScroll?.scrollTo(0, 0)
     }
 
     // Es la pantalla de inicio: el botón Atrás no hace nada.
@@ -101,17 +101,6 @@ class MainActivity : Activity() {
             "${cal.get(Calendar.DAY_OF_MONTH)} ${MONTHS[cal.get(Calendar.MONTH)]}"
     }
 
-    private fun navButton(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 22f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.WHITE)
-        gravity = Gravity.CENTER
-        maxLines = 1
-        background = ContactUi.rounded(0xFF6D4C41.toInt(), dp(16))
-        setOnClickListener { onClick() }
-    }
-
     private fun buildScreen() {
         val scale = when (Prefs.textSize(this)) {
             0 -> 0.85f
@@ -120,13 +109,17 @@ class MainActivity : Activity() {
         }
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+        val previousScroll = homeScroll?.scrollY ?: savedScroll
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            fitsSystemWindows = true
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#FFF8E1"))
-            fitsSystemWindows = true
         }
 
-        // Hora grande arriba y, debajo, la fecha.
+        // Fecha encima de la hora.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -143,8 +136,8 @@ class MainActivity : Activity() {
             setTextColor(Color.parseColor("#5D4037"))
             gravity = Gravity.CENTER
         }
-        header.addView(time)
         header.addView(date)
+        header.addView(time)
         timeView = time
         dateView = date
         updateClock()
@@ -152,17 +145,10 @@ class MainActivity : Activity() {
             setMargins(0, dp(8), 0, dp(10))
         })
 
-        // Botones: 2 columnas en vertical (4 en horizontal), 8 por página.
-        // Ajustes es siempre el último de todos.
+        // Todas las tarjetas en una cuadrícula desplazable; Ajustes siempre al final.
         val cols = if (landscape) 4 else 2
-        val rows = PER_PAGE / cols
-        val tiles = Tiles.ordered(this).filter { Prefs.visible(this, it.id) } + Tiles.settings
-        val pages = maxOf(1, (tiles.size + PER_PAGE - 1) / PER_PAGE)
-        if (page >= pages) page = pages - 1
-        if (page < 0) page = 0
-        val items = tiles.drop(page * PER_PAGE).take(PER_PAGE)
-        // Con una sola página, las filas se reparten el alto; con varias, todas miden igual.
-        val rowsUsed = if (pages == 1) maxOf(1, (items.size + cols - 1) / cols) else rows
+        val items = Tiles.ordered(this).filter { Prefs.visible(this, it.id) } + Tiles.settings
+        val rowsUsed = maxOf(1, (items.size + cols - 1) / cols)
 
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (r in 0 until rowsUsed) {
@@ -180,42 +166,16 @@ class MainActivity : Activity() {
                     row.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
                 }
             }
-            grid.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            grid.addView(row, LinearLayout.LayoutParams(MATCH, dp(if (landscape) 160 else 176)))
         }
-        root.addView(grid, LinearLayout.LayoutParams(MATCH, 0, 1f).apply {
+        root.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP).apply {
             setMargins(dp(6), 0, dp(6), dp(6))
         })
 
-        // Anterior / página / Siguiente (solo si hay más de una página).
-        if (pages > 1) {
-            val nav = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val prev = navButton("Anterior") {
-                page--
-                buildScreen()
-            }
-            val next = navButton("Siguiente") {
-                page++
-                buildScreen()
-            }
-            prev.visibility = if (page > 0) View.VISIBLE else View.INVISIBLE
-            next.visibility = if (page < pages - 1) View.VISIBLE else View.INVISIBLE
-            nav.addView(prev, LinearLayout.LayoutParams(0, dp(60), 1f))
-            nav.addView(TextView(this).apply {
-                text = "${page + 1} de $pages"
-                textSize = 18f
-                setTextColor(Color.parseColor("#5D4037"))
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(dp(80), WRAP))
-            nav.addView(next, LinearLayout.LayoutParams(0, dp(60), 1f))
-            root.addView(nav, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                setMargins(dp(12), dp(2), dp(12), dp(12))
-            })
-        }
-
-        setContentView(root)
+        scroll.addView(root, ScrollView.LayoutParams(MATCH, WRAP))
+        homeScroll = scroll
+        setContentView(scroll)
+        scroll.post { if (homeScroll === scroll) scroll.scrollTo(0, previousScroll) }
     }
 
     /** ¿El icono ya trae fondo propio (adaptativo, o imagen que llena el cuadro)? */
