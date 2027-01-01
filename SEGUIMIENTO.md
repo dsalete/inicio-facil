@@ -105,3 +105,5 @@ Revisión estática de la rama desarrollo-v2 en el commit 3db7a7b. Los cambios d
 - Tareas 56–57: faltan pruebas en dispositivo de diseños, persistencia, permisos, llamadas, WhatsApp, clima sin red y actualizador. No se ha instalado esta compilación en el teléfono de producción.
 - Tarea 52: los accesos a Android usan intents de Ajustes, incluido selector de launcher; falta confirmar el flujo y mostrar cuál es el launcher actual.
 - Compilación 33 (53177337003), commit 3db7a7b: éxito; APK guardado como artefacto de Actions (881 KB); publicación omitida. Incluye el indicador de desplazamiento en Favoritos y Agenda. Sin instalación en el teléfono de producción.
+
+- 01/01/2027: verificadas ejecuciones 19 (53157519762) y 34 (53180262312): éxito, firma preparada, APK guardado y publicación omitida. El usuario informa de discrepancia visual en el emulador Mac. Bloqueo de validación visual: falta captura y comparación con diseño aprobado; no dar por validadas tareas UI ni modificar diseño a ciegas. Sin prueba física ni publicación. Pausar avance automático hasta disponer de evidencia visual.
