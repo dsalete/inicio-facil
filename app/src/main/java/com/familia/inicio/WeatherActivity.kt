@@ -40,7 +40,7 @@ class WeatherActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
-        if (!Weather.hasPermission(this)) {
+        if (!Weather.hasPermission(this) && Prefs.fixedPlace(this).isBlank()) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), reqLocation)
         } else {
             Weather.refresh(this, true) { if (!isFinishing) render() }
@@ -51,7 +51,7 @@ class WeatherActivity : Activity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (Weather.hasPermission(this)) {
+        if (Weather.hasPermission(this) || Prefs.fixedPlace(this).isNotBlank()) {
             Weather.refresh(this, true) { if (!isFinishing) render() }
         }
         render()
@@ -85,7 +85,7 @@ class WeatherActivity : Activity() {
         val w = Weather.cached(this)
         if (w == null) {
             box.addView(text("🌤️", 80f))
-            if (Weather.hasPermission(this)) {
+            if (Weather.hasPermission(this) || Prefs.fixedPlace(this).isNotBlank()) {
                 box.addView(text("Buscando el tiempo…", 28f, true))
                 box.addView(text("Hace falta tener internet.", 22f))
             } else {
