@@ -4,12 +4,15 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.os.Build
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.text.InputType
@@ -26,7 +29,10 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
 import java.util.Collections
+import java.util.Date
+import java.util.Locale
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -242,7 +248,10 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (screen == "permissions" && ::box.isInitialized) render()
+        if (::box.isInitialized) {
+            Updater.resumePendingInstall(this)
+            if (screen == "permissions" || screen == "updates") render()
+        }
     }
 
     override fun onPause() {
@@ -362,17 +371,93 @@ class SettingsActivity : Activity() {
     }
 
     private fun renderUpdates() {
-        backBar("Actualizaciones")
-        box.addView(label("Versión instalada: " + Updater.installedVersion(this), 18f, true))
-        val p = panel()
-        p.addView(Switch(this).apply {
+        backBar("Información y actualizaciones")
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val identity = panel()
+        val top = rowOf()
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.addView(ImageView(this).apply {
+            setImageDrawable(packageManager.getApplicationIcon(packageName))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Icono de Inicio fácil"
+        }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        names.addView(label(getString(com.familia.inicio.R.string.app_name), 21f, true))
+        names.addView(label("Versión ${info.versionName ?: "Desconocida"} · compilación ${Updater.installedVersion(this)}", 15f, false, soft))
+        top.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12) })
+        identity.addView(top)
+
+        val status = panel()
+        status.addView(label("Estado de las actualizaciones", 17f, true))
+        status.addView(label("Última comprobación: ${formatUpdateTime(Prefs.lastUpdateCheck(this))}", 15f).apply {
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        status.addView(label("${Prefs.lastUpdateStatus(this)}${if (Updater.hasInstallPermission(this)) "" else "\n\nAndroid necesita permiso para instalar una actualización."}", 15f, false, soft))
+
+        val automatic = panel()
+        automatic.addView(Switch(this).apply {
             text = "Actualizaciones automáticas"
+            textSize = 17f
             isChecked = Prefs.updateAuto(this@SettingsActivity)
-            setOnCheckedChangeListener { _, v -> Prefs.setUpdateAuto(this@SettingsActivity, v) }
+            setOnCheckedChangeListener { _, enabled -> Prefs.setUpdateAuto(this@SettingsActivity, enabled) }
         })
+        automatic.addView(label("Se comprueba si hay una versión nueva cada 12 horas.", 14f, false, soft))
+
         addBig(bigButton("Buscar actualizaciones", Prefs.accent(this)) {
-            Updater.check(this, true)
+            Updater.check(this, true) { render() }
         })
+        addBig(bigButton("Ver novedades e historial", Prefs.accent(this)) { showReleaseHistory() })
+        addBig(bigButton("Información técnica", Prefs.accent(this)) { showTechnicalInfo() })
+    }
+
+    private fun formatUpdateTime(timestamp: Long): String = if (timestamp <= 0L) "Todavía no se ha comprobado" else
+        SimpleDateFormat("d MMM yyyy, HH:mm", Locale("es", "ES")).format(Date(timestamp))
+
+    private fun showReleaseHistory() {
+        val loading = AlertDialog.Builder(this).setTitle("Novedades").setMessage("Cargando historial…")
+            .setNegativeButton("Cerrar", null).show()
+        Updater.releaseHistory { releases, failed ->
+            if (isFinishing || isDestroyed) return@releaseHistory
+            loading.dismiss()
+            val text = when {
+                failed -> "No se pudo cargar el historial. Comprueba la conexión e inténtalo otra vez."
+                releases.isNullOrEmpty() -> "Todavía no hay novedades publicadas."
+                else -> releases.joinToString("\n\n────────────────\n\n") { release ->
+                    "${release.title} · ${release.date}\n\n${release.body.ifBlank { "Sin descripción adicional." }}"
+                }
+            }
+            val content = TextView(this).apply {
+                this.text = text
+                textSize = 16f
+                setTextColor(ink)
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                setTextIsSelectable(true)
+            }
+            val scrollNotes = ScrollView(this).apply { addView(content) }
+            AlertDialog.Builder(this).setTitle("Novedades e historial").setView(scrollNotes)
+                .setPositiveButton("Cerrar", null).show()
+        }
+    }
+
+    private fun showTechnicalInfo() {
+        val buildDate = try { BuildConfig.BUILD_DATE } catch (e: Exception) { "No disponible" }
+        val model = listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.distinct().joinToString(" ")
+        val diagnostic = "Inicio fácil ${Updater.installedVersionName(this)} (compilación ${Updater.installedVersion(this)})\n" +
+            "Compilada: $buildDate\n" +
+            "Dispositivo: $model\nAndroid: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        val text = TextView(this).apply {
+            this.text = diagnostic
+            textSize = 16f
+            setTextColor(ink)
+            setPadding(dp(20), dp(16), dp(20), dp(8))
+        }
+        AlertDialog.Builder(this).setTitle("Información técnica").setView(text)
+            .setNeutralButton("Copiar diagnóstico") { _, _ ->
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Diagnóstico Inicio fácil", diagnostic))
+                toast("Diagnóstico copiado")
+            }
+            .setPositiveButton("Cerrar", null).show()
     }
 
     private fun renderAppearance() {
@@ -1130,3 +1215,4 @@ class SettingsActivity : Activity() {
         dialog.show()
     }
 }
+
