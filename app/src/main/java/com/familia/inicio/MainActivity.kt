@@ -179,7 +179,7 @@ class MainActivity : Activity() {
             setMargins(dp(6), 0, dp(6), dp(6))
         })
 
-        scroll.addView(root, ScrollView.LayoutParams(MATCH, WRAP))
+        scroll.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
         homeScroll = scroll
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
