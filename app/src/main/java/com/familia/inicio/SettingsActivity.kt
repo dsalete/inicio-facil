@@ -295,6 +295,8 @@ class SettingsActivity : Activity() {
             "tiles" -> renderTiles()
             "contacts" -> renderContacts()
             "display" -> renderDisplay()
+            "pulse" -> renderPulse()
+            "hint" -> renderHint()
             "more" -> renderMore()
             "appearance" -> renderAppearance()
             "updates" -> renderUpdates()
@@ -333,8 +335,12 @@ class SettingsActivity : Activity() {
         group("PERSONALIZACIÓN", listOf(
             Triple("🏠", "Accesos directos", "tiles"),
             Triple("📞", "Contactos favoritos", "contacts"),
-            Triple("🔤", "Texto y pulsaciones", "display"),
+            Triple("🔤", "Tamaño del texto", "display"),
             Triple("🎨", "Apariencia", "appearance")
+        ))
+        group("ACCESIBILIDAD", listOf(
+            Triple("👆", "Velocidad de pulsación", "pulse"),
+            Triple("↕", "Indicador de desplazamiento", "hint")
         ))
         group("CONFIGURACIÓN", listOf(
             Triple("⚙", "Más opciones", "more")
@@ -520,7 +526,7 @@ class SettingsActivity : Activity() {
     // ---------- Texto y toques ----------
 
     private fun renderDisplay() {
-        backBar("Texto y toques")
+        backBar("Tamaño del texto")
 
         val p1 = panel()
         p1.addView(label("Tamaño del texto", 20f, true))
@@ -533,6 +539,22 @@ class SettingsActivity : Activity() {
             ) { Prefs.setTextSize(this, it) }
         )
 
+    }
+
+    private fun renderHint() {
+        backBar("Indicador")
+        val p = panel()
+        val row = rowOf()
+        row.addView(label("Desliza hacia abajo", 16f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(Switch(this).apply {
+            isChecked = Prefs.scrollHint(this@SettingsActivity)
+            setOnCheckedChangeListener { _, value -> Prefs.setScrollHint(this@SettingsActivity, value) }
+        })
+        p.addView(row)
+    }
+
+    private fun renderPulse() {
+        backBar("Pulsaciones")
         val times = longArrayOf(0L, 500L, 1000L, 2000L)
         val p2 = panel()
         p2.addView(label("Ignorar toques repetidos", 20f, true))
@@ -543,6 +565,25 @@ class SettingsActivity : Activity() {
                 times.indexOf(Prefs.debounceMs(this)).coerceAtLeast(0)
             ) { Prefs.setDebounceMs(this, times[it]) }
         )
+        var accepted = 0
+        var ignored = 0
+        var last = -1L
+        val stats = label("Aceptadas: 0 · Ignoradas: 0", 16f)
+        p2.addView(stats)
+        p2.addView(bigButton("PULSA AQUÍ", 0xFF1565C0.toInt()) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (last < 0 || now - last >= Prefs.debounceMs(this)) {
+                accepted++
+                last = now
+            } else ignored++
+            stats.text = "Aceptadas: $accepted · Ignoradas: $ignored"
+        })
+        p2.addView(bigButton("Reiniciar prueba", Prefs.accent(this)) {
+            accepted = 0
+            ignored = 0
+            last = -1L
+            stats.text = "Aceptadas: 0 · Ignoradas: 0"
+        })
     }
 
     // ---------- Más opciones ----------
