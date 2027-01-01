@@ -45,6 +45,13 @@ object Prefs {
     fun setLastUpdateCheck(c: Context, v: Long) =
         sp(c).edit().putLong("update_last_check", v).apply()
 
+    fun lastUpdateStatus(c: Context): String = sp(c).getString("update_last_status", "Sin comprobar") ?: "Sin comprobar"
+    fun setLastUpdateStatus(c: Context, v: String) =
+        sp(c).edit().putString("update_last_status", v).apply()
+
+    fun pendingUpdatePath(c: Context): String? = sp(c).getString("update_pending_apk", null)
+    fun setPendingUpdatePath(c: Context, v: String?) = sp(c).edit().putString("update_pending_apk", v).apply()
+
     /** Orden de los botones de la pantalla de inicio (lista de ids). */
     fun tileOrder(c: Context): List<String> {
         val s = sp(c).getString("tile_order", "") ?: ""
@@ -185,3 +192,4 @@ object Prefs {
     fun gameIconStamp(c: Context): String = sp(c).getString("game_icon_stamp", "") ?: ""
     fun setGameIconStamp(c: Context, v: String) = sp(c).edit().putString("game_icon_stamp", v).apply()
 }
+
