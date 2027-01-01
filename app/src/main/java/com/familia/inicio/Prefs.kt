@@ -133,6 +133,19 @@ object Prefs {
     fun resetAppearance(c: Context) =
         sp(c).edit().remove("appearance_background").remove("appearance_accent").apply()
 
+    fun tileName(c: Context, id: String, fallback: String): String =
+        sp(c).getString("tile_name_$id", fallback)?.ifBlank { fallback } ?: fallback
+    fun tileEmoji(c: Context, id: String, fallback: String): String =
+        sp(c).getString("tile_emoji_$id", fallback) ?: fallback
+    fun tileColor(c: Context, id: String, fallback: Int): Int =
+        sp(c).getInt("tile_color_$id", fallback)
+    fun tileOriginal(c: Context, id: String): Boolean = sp(c).getBoolean("tile_original_$id", true)
+    fun setTileStyle(c: Context, id: String, name: String, emoji: String, color: Int, original: Boolean) =
+        sp(c).edit().putString("tile_name_$id", name).putString("tile_emoji_$id", emoji)
+            .putInt("tile_color_$id", color).putBoolean("tile_original_$id", original).apply()
+    fun resetTileStyle(c: Context, id: String) = sp(c).edit().remove("tile_name_$id")
+        .remove("tile_emoji_$id").remove("tile_color_$id").remove("tile_original_$id").apply()
+
     /** Indicador nuevo: no modifica preferencias de versiones anteriores. */
     fun scrollHint(c: Context): Boolean = sp(c).getBoolean("scroll_hint", true)
     fun setScrollHint(c: Context, v: Boolean) =
