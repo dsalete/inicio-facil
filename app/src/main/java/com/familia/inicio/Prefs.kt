@@ -169,6 +169,10 @@ object Prefs {
     fun weather(c: Context): String? = sp(c).getString("weather", null)
     fun setWeather(c: Context, v: String) = sp(c).edit().putString("weather", v).apply()
 
+    fun fixedPlace(c: Context): String = sp(c).getString("weather_fixed_place", "") ?: ""
+    fun setFixedPlace(c: Context, name: String) = sp(c).edit()
+        .putString("weather_fixed_place", name).remove("weather").apply()
+
     fun lat(c: Context): Double? =
         if (sp(c).contains("lat")) java.lang.Double.longBitsToDouble(sp(c).getLong("lat", 0L)) else null
     fun lon(c: Context): Double? =
