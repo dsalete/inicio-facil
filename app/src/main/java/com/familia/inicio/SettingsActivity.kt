@@ -304,6 +304,7 @@ class SettingsActivity : Activity() {
             "hint" -> renderHint()
             "more" -> renderMore()
             "permissions" -> renderPermissions()
+            "weather" -> renderWeather()
             "android" -> renderAndroid()
             "appearance" -> renderAppearance()
             "updates" -> renderUpdates()
@@ -350,6 +351,7 @@ class SettingsActivity : Activity() {
             Triple("↕", "Indicador de desplazamiento", "hint")
         ))
         group("CONFIGURACIÓN", listOf(
+            Triple("☀", "Información meteorológica", "weather"),
             Triple("🔒", "Cambiar PIN", "pin"),
             Triple("✓", "Permisos", "permissions")
         ))
@@ -614,6 +616,24 @@ class SettingsActivity : Activity() {
         }
         urlInput = input
         p.addView(input)
+    }
+
+    private fun renderWeather() {
+        backBar("Meteorología")
+        val p = panel()
+        p.addView(Switch(this).apply {
+            text = "Mostrar información meteorológica"
+            isChecked = Prefs.visible(this@SettingsActivity, "tiempo")
+            setOnCheckedChangeListener { _, value ->
+                Prefs.setVisible(this@SettingsActivity, "tiempo", value)
+            }
+        })
+        p.addView(label("Ubicación del teléfono · Temperatura en °C", 16f))
+        if (Manifest.permission.ACCESS_COARSE_LOCATION in missingPermissions()) {
+            p.addView(bigButton("Permitir ubicación", Prefs.accent(this)) {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), reqPerm)
+            })
+        }
     }
 
     private fun renderPermissions() {
