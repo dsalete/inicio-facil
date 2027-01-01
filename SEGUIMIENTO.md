@@ -89,3 +89,6 @@ Migración propuesta: añadir claves nuevas sin borrar las anteriores; alias opc
 
 - Compilación 11 (53155625095): éxito, APK guardado, publicación omitida. Protección de listas y preferencia scroll_hint implementadas; falta aviso de error y pruebas reales.
 - Inicio: fecha encima del reloj y scroll (37a7058), indicador animado (c570d0f); Ajustes: cabecera fija (e413b20). Pendientes validaciones de compilación y dispositivo.
+- Compilación 31 (53175436423): falló en `app/build.gradle.kts` por referencia sin resolver `java.time.Instant` al generar la fecha de compilación.
+- Corrección en commit 8bb94ad: import explícito `java.time.Instant` y uso `Instant.now()`.
+- Compilación 32 (53175695471) sobre commit 8bb94ad: Gradle finalizó correctamente; APK guardado como artefacto de Actions; paso de publicación omitido en `desarrollo-v2`. Sin instalación en el teléfono de producción.
