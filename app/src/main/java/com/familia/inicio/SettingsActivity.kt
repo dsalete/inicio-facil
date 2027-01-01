@@ -240,6 +240,11 @@ class SettingsActivity : Activity() {
         render()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (screen == "permissions" && ::box.isInitialized) render()
+    }
+
     override fun onPause() {
         super.onPause()
         saveUrl()
@@ -298,6 +303,8 @@ class SettingsActivity : Activity() {
             "pulse" -> renderPulse()
             "hint" -> renderHint()
             "more" -> renderMore()
+            "permissions" -> renderPermissions()
+            "android" -> renderAndroid()
             "appearance" -> renderAppearance()
             "updates" -> renderUpdates()
             else -> renderMenu()
@@ -328,7 +335,7 @@ class SettingsActivity : Activity() {
                     leftMargin = dp(12)
                 })
                 row.addView(label("›", 24f, false, soft))
-                row.setOnClickListener { go(item.third) }
+                row.setOnClickListener { if (item.third == "pin") changePin() else go(item.third) }
                 p.addView(row)
             }
         }
@@ -343,9 +350,11 @@ class SettingsActivity : Activity() {
             Triple("↕", "Indicador de desplazamiento", "hint")
         ))
         group("CONFIGURACIÓN", listOf(
-            Triple("⚙", "Más opciones", "more")
+            Triple("🔒", "Cambiar PIN", "pin"),
+            Triple("✓", "Permisos", "permissions")
         ))
         group("SISTEMA", listOf(
+            Triple("⚙", "Ajustes de Android", "android"),
             Triple("🔄", "Información y actualizaciones", "updates")
         ))
     }
@@ -353,6 +362,12 @@ class SettingsActivity : Activity() {
     private fun renderUpdates() {
         backBar("Actualizaciones")
         box.addView(label("Versión instalada: " + Updater.installedVersion(this), 18f, true))
+        val p = panel()
+        p.addView(Switch(this).apply {
+            text = "Actualizaciones automáticas"
+            isChecked = Prefs.updateAuto(this@SettingsActivity)
+            setOnCheckedChangeListener { _, v -> Prefs.setUpdateAuto(this@SettingsActivity, v) }
+        })
         addBig(bigButton("Buscar actualizaciones", Prefs.accent(this)) {
             Updater.check(this, true)
         })
@@ -486,6 +501,7 @@ class SettingsActivity : Activity() {
             }
             p.addView(row)
         }
+        addBig(bigButton("Dirección de Juegos", Prefs.accent(this)) { go("more") })
         addBig(bigButton("＋  Añadir app", 0xFF1565C0.toInt()) { showAppPicker() })
     }
 
@@ -589,63 +605,58 @@ class SettingsActivity : Activity() {
     // ---------- Más opciones ----------
 
     private fun renderMore() {
-        backBar("Más opciones")
-
-        val p1 = panel()
-        p1.addView(label("Actualizaciones", 20f, true))
-        val sw = rowOf()
-        sw.addView(label("Avisar en Inicio cuando haya versión nueva", 17f),
-            LinearLayout.LayoutParams(0, WRAP, 1f))
-        sw.addView(Switch(this).apply {
-            isChecked = Prefs.updateAuto(this@SettingsActivity)
-            setOnCheckedChangeListener { _, v -> Prefs.setUpdateAuto(this@SettingsActivity, v) }
-        })
-        p1.addView(sw)
-
-        val p2 = panel()
-        p2.addView(label("Dirección de los juegos (web)", 20f, true))
+        backBar("Juegos")
+        val p = panel()
         val input = EditText(this).apply {
             setText(Prefs.gamesUrl(this@SettingsActivity))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
         }
         urlInput = input
-        p2.addView(input)
-        p2.addView(label("El icono del botón Juegos sale de esta web.", 14f, false, soft))
+        p.addView(input)
+    }
 
-        val p3 = panel()
-        p3.addView(label("Seguridad", 20f, true))
-        p3.addView(bigButton("🔒  Cambiar PIN", 0xFF6D4C41.toInt()) { changePin() },
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-
-        val p4 = panel()
-        p4.addView(label("Permisos", 20f, true))
+    private fun renderPermissions() {
+        backBar("Permisos")
+        val p = panel()
         val missing = missingPermissions()
-        if (missing.isEmpty()) {
-            p4.addView(label("✓ Contactos, teléfono y ubicación concedidos", 16f, false,
-                Color.parseColor("#2E7D32")))
-        } else {
-            val names = missing.map {
-                when (it) {
-                    Manifest.permission.READ_CONTACTS -> "Contactos"
-                    Manifest.permission.CALL_PHONE -> "Teléfono"
-                    else -> "Ubicación"
-                }
-            }
-            p4.addView(label("Faltan: ${names.joinToString(", ")}", 16f, false,
-                Color.parseColor("#C62828")))
-            p4.addView(bigButton("Dar permisos", 0xFF1565C0.toInt()) { askPermissions() },
-                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        val entries = listOf(
+            Triple(Manifest.permission.READ_CONTACTS, "Contactos", "Mostrar nombres y fotos"),
+            Triple(Manifest.permission.CALL_PHONE, "Teléfono", "Realizar llamadas"),
+            Triple(Manifest.permission.ACCESS_COARSE_LOCATION, "Ubicación", "Información meteorológica")
+        )
+        entries.forEachIndexed { i, entry ->
+            if (i > 0) divider(p)
+            val granted = entry.first !in missing
+            p.addView(label((if (granted) "✓ " else "✕ ") + entry.second, 17f, true,
+                if (granted) 0xFF2E7D32.toInt() else 0xFFC62828.toInt()))
+            p.addView(label(entry.third, 14f, false, soft))
         }
+        if (missing.isNotEmpty()) addBig(bigButton("Conceder permisos", Prefs.accent(this)) { askPermissions() })
+        addBig(bigButton("Permisos en Android", Prefs.accent(this)) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + packageName)))
+            } catch (e: Exception) { toast("No se puede abrir") }
+        })
+    }
 
-        val p5 = panel()
-        p5.addView(label("Android", 20f, true))
-        p5.addView(bigButton("Abrir ajustes de Android", 0xFF546E7A.toInt()) {
-            launch(Settings.ACTION_SETTINGS)
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-        p5.addView(bigButton("Cambiar de launcher / salir de Inicio fácil", 0xFF546E7A.toInt()) {
-            launch(Settings.ACTION_HOME_SETTINGS)
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+    private fun renderAndroid() {
+        backBar("Android")
+        val links = listOf(
+            "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
+            "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
+            "Pantalla" to Settings.ACTION_DISPLAY_SETTINGS,
+            "Sonido" to Settings.ACTION_SOUND_SETTINGS,
+            "Batería" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+            "Aplicaciones" to Settings.ACTION_APPLICATION_SETTINGS,
+            "Accesibilidad" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
+            "Cambiar launcher" to Settings.ACTION_HOME_SETTINGS,
+            "Todos los ajustes" to Settings.ACTION_SETTINGS
+        )
+        links.forEach { (name, action) ->
+            addBig(bigButton(name, Prefs.accent(this)) { launch(action) })
+        }
     }
 
     /** Lista de todas las apps instaladas para añadir una a la pantalla de inicio. */
