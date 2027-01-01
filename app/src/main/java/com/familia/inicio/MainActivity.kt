@@ -306,26 +306,32 @@ class MainActivity : Activity() {
         tile.elevation = dp(4).toFloat()
         tile.setPadding(dp(8), dp(10), dp(8), dp(8))
 
-        // Zona del icono: ocupa el espacio que deja el nombre.
+        // Icono centrado en un cuadrado de color, como en el boceto aprobado.
         val box = FrameLayout(this)
-        if (icon != null) {
-            val iv = SquareImageView(this)
-            iv.setImageDrawable(icon)
-            iv.scaleType = ImageView.ScaleType.FIT_CENTER
-            // Si el icono ya trae su fondo, se muestra tal cual; si es transparente, va sobre un cuadro blanco.
-            if (!hasOwnBackground(icon)) {
-                iv.background = ContactUi.rounded(Color.argb(235, 255, 255, 255), dp(18))
-                iv.setPadding(dp(6), dp(6), dp(6), dp(6))
-            }
-            box.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
-        } else {
-            val tv = TextView(this)
-            tv.text = t.emoji
-            tv.setTextColor(Color.WHITE)
-            tv.gravity = Gravity.CENTER
-            tv.setAutoSizeTextTypeUniformWithConfiguration(20, 80, 2, TypedValue.COMPLEX_UNIT_SP)
-            box.addView(tv, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        val iconSurface = FrameLayout(this).apply {
+            background = ContactUi.rounded(t.color, dp(18))
         }
+        val iconSide = minOf(dp(82), dp(96))
+        if (icon != null) {
+            val iv = ImageView(this).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                if (!hasOwnBackground(icon)) {
+                    setPadding(dp(5), dp(5), dp(5), dp(5))
+                }
+            }
+            val iconSize = (iconSide * 0.68f).toInt()
+            iconSurface.addView(iv, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        } else {
+            val tv = TextView(this).apply {
+                text = t.emoji
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setAutoSizeTextTypeUniformWithConfiguration(20, 80, 2, TypedValue.COMPLEX_UNIT_SP)
+            }
+            iconSurface.addView(tv, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        }
+        box.addView(iconSurface, FrameLayout.LayoutParams(iconSide, iconSide, Gravity.CENTER))
         tile.addView(box, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         val label = TextView(this)
