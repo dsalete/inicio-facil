@@ -43,6 +43,7 @@ class SettingsActivity : Activity() {
 
     private lateinit var scroll: ScrollView
     private lateinit var box: LinearLayout
+    private lateinit var header: LinearLayout
     private var urlInput: EditText? = null
 
     private val ink = Color.parseColor("#3E2723")
@@ -197,16 +198,13 @@ class SettingsActivity : Activity() {
         return row
     }
 
-    /** Barra de arriba de las pantallas interiores: Volver + título. */
+    /** Cabecera fija: título a la izquierda y regreso a la derecha. */
     private fun backBar(title: String) {
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.HORIZONTAL
-        bar.gravity = Gravity.CENTER_VERTICAL
-        bar.addView(bigButton("Volver", Color.parseColor("#6D4C41")) { go("menu") },
-            LinearLayout.LayoutParams(WRAP, WRAP))
-        bar.addView(label(title, 24f, true).apply { gravity = Gravity.END },
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12) })
-        box.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+        header.removeAllViews()
+        header.addView(label(title, 24f, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+        header.addView(bigButton("← Volver", Color.parseColor("#6D4C41")) {
+            if (screen == "menu") finish() else go("menu")
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
     }
 
     // ---------- Estructura ----------
@@ -223,7 +221,20 @@ class SettingsActivity : Activity() {
             fitsSystemWindows = true
             addView(box)
         }
-        setContentView(scroll)
+        header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(pad, pad, pad, dp(6))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            fitsSystemWindows = true
+            addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        }
+        scroll.fitsSystemWindows = false
+        setContentView(root)
 
         askPermissions()
         render()
@@ -295,7 +306,7 @@ class SettingsActivity : Activity() {
     // ---------- Menú principal ----------
 
     private fun renderMenu() {
-        box.addView(label("Ajustes", 34f, true))
+        backBar("Ajustes")
         box.addView(label("Solo para ti", 16f, false, soft))
 
         val version = Updater.installedVersion(this)
