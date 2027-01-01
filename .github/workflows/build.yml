@@ -2,7 +2,8 @@ name: Compilar APK
 
 on:
   push:
-    branches: [main, desarrollo-v2]
+    branches: [main]
+  # Desarrollo: compilar al terminar un bloque mediante ejecución manual.
   workflow_dispatch:
 
 permissions:
