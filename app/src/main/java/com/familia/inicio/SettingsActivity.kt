@@ -183,9 +183,9 @@ class SettingsActivity : Activity() {
             chip.textSize = sizes?.get(i) ?: 18f
             chip.setTypeface(chip.typeface, Typeface.BOLD)
             chip.gravity = Gravity.CENTER
-            chip.setTextColor(if (on) Color.WHITE else ink)
+            chip.setTextColor(if (on && Color.luminance(Prefs.accent(this)) <= 0.179f) Color.WHITE else ink)
             chip.background = ContactUi.rounded(
-                if (on) Color.parseColor("#6D4C41") else Color.parseColor("#EFEBE9"), dp(16)
+                if (on) Prefs.accent(this) else Color.parseColor("#EFEBE9"), dp(16)
             )
             chip.setOnClickListener {
                 onPick(i)
@@ -297,6 +297,7 @@ class SettingsActivity : Activity() {
             "display" -> renderDisplay()
             "more" -> renderMore()
             "appearance" -> renderAppearance()
+            "updates" -> renderUpdates()
             else -> renderMenu()
         }
         val keep = if (screen == lastScreen) y else 0
@@ -308,29 +309,47 @@ class SettingsActivity : Activity() {
 
     private fun renderMenu() {
         backBar("Ajustes")
-        box.addView(label("Solo para ti", 16f, false, soft))
+        fun group(title: String, items: List<Triple<String, String, String>>) {
+            box.addView(label(title, 13f, true, soft).apply {
+                setPadding(dp(8), dp(18), 0, 0)
+            })
+            val p = panel()
+            items.forEachIndexed { i, item ->
+                if (i > 0) divider(p)
+                val row = rowOf()
+                row.minimumHeight = dp(52)
+                row.addView(label(item.first, 21f).apply {
+                    gravity = Gravity.CENTER
+                    background = ContactUi.rounded(0xFFF0F1F4.toInt(), dp(9))
+                }, LinearLayout.LayoutParams(dp(36), dp(36)))
+                row.addView(label(item.second, 16f), LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    leftMargin = dp(12)
+                })
+                row.addView(label("›", 24f, false, soft))
+                row.setOnClickListener { go(item.third) }
+                p.addView(row)
+            }
+        }
+        group("PERSONALIZACIÓN", listOf(
+            Triple("🏠", "Accesos directos", "tiles"),
+            Triple("📞", "Contactos favoritos", "contacts"),
+            Triple("🔤", "Texto y pulsaciones", "display"),
+            Triple("🎨", "Apariencia", "appearance")
+        ))
+        group("CONFIGURACIÓN", listOf(
+            Triple("⚙", "Más opciones", "more")
+        ))
+        group("SISTEMA", listOf(
+            Triple("🔄", "Información y actualizaciones", "updates")
+        ))
+    }
 
-        val version = Updater.installedVersion(this)
-        val shown = Tiles.ordered(this).count { Prefs.visible(this, it.id) }
-        val n = Prefs.contacts(this).size
-        val sizeName = listOf("Pequeño", "Normal", "Grande")[Prefs.textSize(this).coerceIn(0, 2)]
-
-        addPair(
-            bigCard("🔄", "Actualizar", "Versión $version\nToca para buscar", 0xFF2E7D32.toInt()) {
-                Updater.check(this, true)
-            },
-            bigCard("🏠", "Botones de inicio", "$shown visibles", 0xFF1565C0.toInt()) { go("tiles") }
-        )
-        addPair(
-            bigCard("📞", "Contactos", if (n == 1) "1 contacto" else "$n contactos",
-                0xFF00796B.toInt()) { go("contacts") },
-            bigCard("🔤", "Texto y toques", "Texto: $sizeName", 0xFF6A1B9A.toInt()) { go("display") }
-        )
-        addBig(bigButton("🎨 Apariencia", Prefs.accent(this)) { go("appearance") })
-        addPair(
-            bigCard("🔧", "Más opciones", "PIN, juegos, permisos", 0xFF546E7A.toInt()) { go("more") },
-            bigCard("🏡", "Volver a Inicio", "", 0xFF6D4C41.toInt()) { finish() }
-        )
+    private fun renderUpdates() {
+        backBar("Actualizaciones")
+        box.addView(label("Versión instalada: " + Updater.installedVersion(this), 18f, true))
+        addBig(bigButton("Buscar actualizaciones", Prefs.accent(this)) {
+            Updater.check(this, true)
+        })
     }
 
     private fun renderAppearance() {
