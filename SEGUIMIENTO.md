@@ -92,3 +92,15 @@ Migración propuesta: añadir claves nuevas sin borrar las anteriores; alias opc
 - Compilación 31 (53175436423): falló en `app/build.gradle.kts` por referencia sin resolver `java.time.Instant` al generar la fecha de compilación.
 - Corrección en commit 8bb94ad: import explícito `java.time.Instant` y uso `Instant.now()`.
 - Compilación 32 (53175695471) sobre commit 8bb94ad: Gradle finalizó correctamente; APK guardado como artefacto de Actions; paso de publicación omitido en `desarrollo-v2`. Sin instalación en el teléfono de producción.
+
+## Auditoría de implementación — 1 de enero de 2027
+Revisión estática de la rama desarrollo-v2 en el commit 3db7a7b. Los cambios descritos abajo se encuentran en código, pero no se marcan como terminados hasta verificar su comportamiento en el dispositivo. Las casillas de las tareas 01–54 y 60 continúan pendientes de esa validación y de revisar los criterios completos.
+
+- Inicio, favoritos, agenda, marcador, personalización de accesos, meteorología, PIN, permisos, ajustes Android y actualizaciones tienen pantallas o lógica implementada en la rama. Las llamadas, videollamadas, permisos, navegación real y estados de red siguen sin prueba en el teléfono.
+- Tarea 48: la preferencia del indicador existía y se aplicaba en Inicio, pero faltaba en Favoritos y Agenda. Commit 3db7a7b añade a ambas pantallas el mismo indicador animado, visible solo si queda contenido desplazable y controlado por la preferencia única. La compilación de ese cambio está pendiente.
+- Tarea 46 parcialmente implementada: el deslizador ofrece Pequeño/Normal/Grande (valores aproximados 85/100/120%), y la vista previa muestra tarjetas de ejemplo. Falta el rango porcentual acordado y vista previa real de Inicio y favoritos; los nombres de favoritos tampoco usan ese escalado.
+- Tarea 30 parcialmente implementada: se puede editar el emoji y elegir el icono original, pero no hay una biblioteca de iconos con búsqueda/selección.
+- Tarea 08 pendiente de validación visual: la cuadrícula usa tarjetas de altura fija y desplazamiento; los campos perPage/page no intervienen en el diseño. Comprobar el número visible en la pantalla de la madre y otros tamaños/orientaciones.
+- Tareas 55 y 58: no se ha probado actualización sobre copia de la versión estable ni recuperación/downgrade. El identificador de aplicación se mantiene en com.familia.inicio y la firma de Actions se configura con los secretos existentes; la compatibilidad real de datos y clave aún requiere comprobación.
+- Tareas 56–57: faltan pruebas en dispositivo de diseños, persistencia, permisos, llamadas, WhatsApp, clima sin red y actualizador. No se ha instalado esta compilación en el teléfono de producción.
+- Tarea 52: los accesos a Android usan intents de Ajustes, incluido selector de launcher; falta confirmar el flujo y mostrar cuál es el launcher actual.
