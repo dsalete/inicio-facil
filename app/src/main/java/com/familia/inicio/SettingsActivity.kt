@@ -122,7 +122,7 @@ class SettingsActivity : Activity() {
         this.text = text
         textSize = 20f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.WHITE)
+        setTextColor(if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE)
         gravity = Gravity.CENTER
         background = ContactUi.rounded(color, dp(20))
         setPadding(dp(12), dp(14), dp(12), dp(14))
@@ -202,7 +202,7 @@ class SettingsActivity : Activity() {
     private fun backBar(title: String) {
         header.removeAllViews()
         header.addView(label(title, 24f, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        header.addView(bigButton("← Volver", Color.parseColor("#6D4C41")) {
+        header.addView(bigButton("← Volver", Prefs.accent(this)) {
             if (screen == "menu") finish() else go("menu")
         }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
     }
@@ -296,6 +296,7 @@ class SettingsActivity : Activity() {
             "contacts" -> renderContacts()
             "display" -> renderDisplay()
             "more" -> renderMore()
+            "appearance" -> renderAppearance()
             else -> renderMenu()
         }
         val keep = if (screen == lastScreen) y else 0
@@ -325,10 +326,75 @@ class SettingsActivity : Activity() {
                 0xFF00796B.toInt()) { go("contacts") },
             bigCard("🔤", "Texto y toques", "Texto: $sizeName", 0xFF6A1B9A.toInt()) { go("display") }
         )
+        addBig(bigButton("🎨 Apariencia", Prefs.accent(this)) { go("appearance") })
         addPair(
             bigCard("🔧", "Más opciones", "PIN, juegos, permisos", 0xFF546E7A.toInt()) { go("more") },
             bigCard("🏡", "Volver a Inicio", "", 0xFF6D4C41.toInt()) { finish() }
         )
+    }
+
+    private fun renderAppearance() {
+        backBar("Apariencia")
+        fun palette(title: String, current: Int, colors: List<Int>, save: (Int) -> Unit) {
+            box.addView(label(title, 20f, true))
+            val p = panel()
+            for (group in colors.chunked(4)) {
+                val row = rowOf()
+                for (color in group) {
+                    val swatch = TextView(this).apply {
+                        text = if (current == color) "✓" else ""
+                        textSize = 24f
+                        gravity = Gravity.CENTER
+                        setTextColor(if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE)
+                        background = ContactUi.rounded(color, dp(18)).apply {
+                            setStroke(dp(1), Color.GRAY)
+                        }
+                        contentDescription = String.format("#%06X", color and 0xFFFFFF)
+                        setOnClickListener { save(color); render() }
+                    }
+                    row.addView(swatch, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                        setMargins(dp(4), dp(4), dp(4), dp(4))
+                    })
+                }
+                p.addView(row)
+            }
+            p.addView(bigButton("Color personalizado", Prefs.accent(this)) {
+                val input = EditText(this).apply {
+                    setSingleLine(true)
+                    setText(String.format("#%06X", current and 0xFFFFFF))
+                }
+                AlertDialog.Builder(this).setTitle(title).setView(input)
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Guardar") { _, _ ->
+                        val value = input.text.toString().trim()
+                        if (value.matches(Regex("#[0-9a-fA-F]{6}"))) {
+                            save(Color.parseColor(value))
+                            render()
+                        } else toast("Introduce un color #RRGGBB válido")
+                    }.show()
+            })
+        }
+        palette("Color de fondo", Prefs.background(this),
+            listOf("#FFF8E1", "#FFFFFF", "#F0F1F4", "#E3F2FD", "#E8F5E9", "#FCE4EC", "#202124").map { Color.parseColor(it) }) {
+            Prefs.setBackground(this, it)
+        }
+        palette("Color de acento", Prefs.accent(this),
+            listOf("#6D4C41", "#1565C0", "#008577", "#388E3C", "#7B1FA2", "#C62828", "#E65100").map { Color.parseColor(it) }) {
+            Prefs.setAccent(this, it)
+        }
+        val preview = TextView(this).apply {
+            text = "Vista previa\n16:30"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(if (Color.luminance(Prefs.background(this@SettingsActivity)) > 0.179f) Color.BLACK else Color.WHITE)
+            background = ContactUi.rounded(Prefs.background(this@SettingsActivity), dp(16))
+            setPadding(dp(12), dp(20), dp(12), dp(20))
+        }
+        addBig(preview)
+        addBig(bigButton("Restablecer colores originales", Prefs.accent(this)) {
+            Prefs.resetAppearance(this)
+            render()
+        })
     }
 
     // ---------- Botones de inicio ----------
