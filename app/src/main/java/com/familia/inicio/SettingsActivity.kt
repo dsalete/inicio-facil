@@ -751,37 +751,44 @@ class SettingsActivity : Activity() {
             return
         }
 
-        val adapter = object : ArrayAdapter<ResolveInfo>(this, 0, apps) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val ri = apps[position]
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(16), dp(8), dp(16), dp(8))
-                }
-                row.addView(ImageView(context).apply {
-                    setImageDrawable(ri.loadIcon(pm))
-                }, LinearLayout.LayoutParams(dp(40), dp(40)))
-                row.addView(TextView(context).apply {
-                    text = ri.loadLabel(pm)
-                    textSize = 18f
-                    setPadding(dp(16), 0, 0, 0)
-                })
-                return row
+        val selected = mutableSetOf<String>()
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val search = EditText(this).apply { hint = "Buscar aplicación"; setSingleLine(true) }
+        layout.addView(search)
+        val list = android.widget.ListView(this).apply {
+            choiceMode = android.widget.ListView.CHOICE_MODE_MULTIPLE
+        }
+        layout.addView(list, LinearLayout.LayoutParams(MATCH, dp(320)))
+        var visible = apps
+        fun draw(query: String) {
+            visible = apps.filter { it.loadLabel(pm).toString().contains(query, true) }
+            list.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice,
+                visible.map { it.loadLabel(pm).toString() })
+            list.clearChoices()
+            visible.forEachIndexed { index, ri ->
+                list.setItemChecked(index, ri.activityInfo.packageName in selected)
             }
         }
-
-        AlertDialog.Builder(this)
-            .setTitle("Elige una app")
-            .setAdapter(adapter) { _, which ->
-                val ri = apps[which]
-                val list = Prefs.customApps(this)
-                list.add(CustomApp(ri.activityInfo.packageName, ri.loadLabel(pm).toString()))
-                Prefs.setCustomApps(this, list)
-                render()
-            }
+        list.setOnItemClickListener { _, _, position, _ ->
+            val pkg = visible[position].activityInfo.packageName
+            if (list.isItemChecked(position)) selected.add(pkg) else selected.remove(pkg)
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { draw(s.toString()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        draw("")
+        AlertDialog.Builder(this).setTitle("Añadir aplicaciones").setView(layout)
             .setNegativeButton("Cancelar", null)
-            .show()
+            .setPositiveButton("Añadir") { _, _ ->
+                val saved = Prefs.customApps(this)
+                apps.filter { it.activityInfo.packageName in selected }.forEach { ri ->
+                    saved.add(CustomApp(ri.activityInfo.packageName, ri.loadLabel(pm).toString()))
+                }
+                Prefs.setCustomApps(this, saved)
+                render()
+            }.show()
     }
 
     private fun moveTile(list: List<Tile>, i: Int, delta: Int) {
