@@ -192,6 +192,10 @@ object Tiles {
         for (t in every) {
             if (!result.contains(t)) result.add(t)
         }
-        return result
+        return result.map { t ->
+            Tile(t.id, Prefs.tileName(c, t.id, t.label), Prefs.tileEmoji(c, t.id, t.emoji),
+                Prefs.tileColor(c, t.id, t.color), t.pkg,
+                if (Prefs.tileOriginal(c, t.id)) t.iconOf else null, t.intent)
+        }
     }
 }
