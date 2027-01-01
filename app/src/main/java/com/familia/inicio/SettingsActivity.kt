@@ -511,7 +511,7 @@ class SettingsActivity : Activity() {
 
     private fun renderContacts() {
         backBar("Contactos")
-        box.addView(label("Salen en la pantalla Llamar, 6 por página.", 15f, false, soft).apply {
+        box.addView(label("Personaliza los nombres de los favoritos sin modificar la agenda.", 15f, false, soft).apply {
             setPadding(0, dp(10), 0, 0)
         })
         val contacts = Prefs.contacts(this)
@@ -526,14 +526,34 @@ class SettingsActivity : Activity() {
                 if (i > 0) divider(p)
                 val row = rowOf()
                 row.addView(ContactUi.avatar(this, k, dp(52)), LinearLayout.LayoutParams(dp(52), dp(52)))
-                row.addView(label(ContactUi.pretty(k.name), 18f, true).apply { maxLines = 2 },
+                row.addView(label(k.favoriteName, 18f, true).apply { maxLines = 2 },
                     LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(10) })
                 addRound(row, roundButton("▲", Color.parseColor("#78909C")) { moveContact(contacts, i, -1) })
                 addRound(row, roundButton("▼", Color.parseColor("#78909C")) { moveContact(contacts, i, 1) })
-                addRound(row, roundButton("✕", Color.parseColor("#C62828")) {
-                    contacts.removeAt(i)
-                    Prefs.setContacts(this, contacts)
-                    render()
+                addRound(row, roundButton("✎", Prefs.accent(this)) {
+                    val input = EditText(this).apply {
+                        setSingleLine(true)
+                        hint = k.name
+                        setText(k.alias)
+                    }
+                    AlertDialog.Builder(this).setTitle("Alias de " + k.name)
+                        .setView(input)
+                        .setPositiveButton("Guardar") { _, _ ->
+                            contacts[i] = Contact(k.id, k.name, k.number, input.text.toString().trim())
+                            Prefs.setContacts(this, contacts)
+                            render()
+                        }
+                        .setNeutralButton("Quitar favorito") { _, _ ->
+                            AlertDialog.Builder(this).setTitle("¿Quitar de favoritos?")
+                                .setMessage("El contacto seguirá en la agenda del teléfono.")
+                                .setNegativeButton("Cancelar", null)
+                                .setPositiveButton("Quitar") { _, _ ->
+                                    contacts.removeAt(i)
+                                    Prefs.setContacts(this, contacts)
+                                    render()
+                                }.show()
+                        }
+                        .setNegativeButton("Cancelar", null).show()
                 })
                 p.addView(row)
             }
