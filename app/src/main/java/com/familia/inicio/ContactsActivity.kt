@@ -282,7 +282,7 @@ class ContactsActivity : Activity() {
         card.addView(ContactUi.fill(this, k), LinearLayout.LayoutParams(MATCH, 0, 1f))
         card.addView(TextView(this).apply {
             text = k.favoriteName
-            textSize = 20f
+            textSize = 20f * (Prefs.textScalePercent(this@ContactsActivity) / 100f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
