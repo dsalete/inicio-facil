@@ -57,7 +57,7 @@ class ContactsActivity : Activity() {
         text = label
         textSize = 22f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.WHITE)
+        setTextColor(if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE)
         gravity = Gravity.CENTER
         maxLines = 1
         background = ContactUi.rounded(color, dp(16))
@@ -65,150 +65,62 @@ class ContactsActivity : Activity() {
     }
 
     private fun build() {
-        val contacts = Prefs.contacts(this)
-        val pages = maxOf(1, (contacts.size + perPage - 1) / perPage)
-        if (page >= pages) page = pages - 1
-        if (page < 0) page = 0
-
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val cols = if (landscape) 3 else 2
-        val rows = perPage / cols
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            setBackgroundColor(Prefs.background(this@ContactsActivity))
             fitsSystemWindows = true
+            setPadding(dp(10), dp(8), dp(10), dp(8))
         }
-
-        // Arriba: Volver y título.
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(
-            button("← Volver", 0xFF6D4C41.toInt()) { finish() },
-            LinearLayout.LayoutParams(dp(130), dp(52))
-        )
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(TextView(this).apply {
-            text = "¿A quién llamas?"
-            textSize = 24f
+            text = "Llamar"
+            textSize = 26f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#3E2723"))
-            gravity = Gravity.CENTER
+            setTextColor(if (Color.luminance(Prefs.background(this@ContactsActivity)) > 0.179f) Color.BLACK else Color.WHITE)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            setMargins(dp(10), dp(8), dp(10), dp(6))
-        })
-
-        // Centro: cuadrícula de contactos.
+        top.addView(button("← Volver", Prefs.accent(this)) { finish() },
+            LinearLayout.LayoutParams(dp(130), dp(52)))
+        root.addView(top)
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (contacts.isEmpty()) {
-            grid.addView(TextView(this).apply {
-                text = "No hay contactos elegidos.\nSe añaden en Ajustes."
-                textSize = 22f
-                gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#3E2723"))
-            }, LinearLayout.LayoutParams(MATCH, MATCH))
-        } else {
-            val items = contacts.drop(page * perPage).take(perPage)
-            val dm = resources.displayMetrics
-            val cardW = dm.widthPixels / cols - dp(16)
-            val cardH = (dm.heightPixels - dp(250)) / rows - dp(16)
-
-            for (r in 0 until rows) {
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (col in 0 until cols) {
-                    val idx = r * cols + col
-                    if (idx < items.size) {
-                        row.addView(
-                            cell(items[idx], minOf(cardW, cardH)),
-                            LinearLayout.LayoutParams(0, MATCH, 1f).apply {
-                                setMargins(dp(6), dp(6), dp(6), dp(6))
-                            }
-                        )
-                    } else {
-                        row.addView(View(this), LinearLayout.LayoutParams(0, MATCH, 1f))
-                    }
-                }
-                grid.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val scroll = android.widget.ScrollView(this).apply { addView(grid) }
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val contacts = Prefs.contacts(this)
+        val cols = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 3 else 2
+        contacts.chunked(cols).forEach { items ->
+            val row = LinearLayout(this)
+            items.forEach { k ->
+                row.addView(cell(k), LinearLayout.LayoutParams(0, dp(166), 1f).apply {
+                    setMargins(dp(5), dp(5), dp(5), dp(5))
+                })
             }
+            repeat(cols - items.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(166), 1f)) }
+            grid.addView(row)
         }
-        root.addView(grid, LinearLayout.LayoutParams(MATCH, 0, 1f).apply {
-            setMargins(dp(6), 0, dp(6), 0)
+        if (contacts.isEmpty()) grid.addView(TextView(this).apply {
+            text = "Añade contactos favoritos en Ajustes."
+            textSize = 20f
+            setTextColor(if (Color.luminance(Prefs.background(this@ContactsActivity)) > 0.179f) Color.BLACK else Color.WHITE)
         })
-
-        // Abajo: Anterior / página / Siguiente (solo si hay más de una página).
-        if (pages > 1) {
-            val nav = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val prev = button("Anterior", 0xFF6D4C41.toInt()) {
-                page--
-                build()
-            }
-            val next = button("Siguiente", 0xFF6D4C41.toInt()) {
-                page++
-                build()
-            }
-            prev.visibility = if (page > 0) View.VISIBLE else View.INVISIBLE
-            next.visibility = if (page < pages - 1) View.VISIBLE else View.INVISIBLE
-            nav.addView(prev, LinearLayout.LayoutParams(0, dp(60), 1f))
-            nav.addView(TextView(this).apply {
-                text = "${page + 1} de $pages"
-                textSize = 18f
-                setTextColor(Color.parseColor("#5D4037"))
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(dp(80), WRAP))
-            nav.addView(next, LinearLayout.LayoutParams(0, dp(60), 1f))
-            root.addView(nav, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                setMargins(dp(10), dp(4), dp(10), dp(12))
-            })
-        } else {
-            root.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(12)))
-        }
-
         setContentView(root)
     }
 
-    /** Tarjeta: la foto ocupa todo el fondo y el nombre va sobre una banda blanca abajo. */
-    private fun cell(k: Contact, sidePx: Int): View {
-        val card = FrameLayout(this)
-        card.background = ContactUi.rounded(Color.WHITE, dp(20))
-        card.clipToOutline = true
-        card.elevation = dp(3).toFloat()
-
-        val bmp = ContactUi.photo(this, k.id)
-        if (bmp != null) {
-            val iv = ImageView(this)
-            iv.setImageBitmap(bmp)
-            iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            card.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
-        } else {
-            // Sin foto: color con la inicial grande.
-            val tv = TextView(this)
-            tv.text = k.name.trim().firstOrNull()?.uppercase() ?: "?"
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, sidePx * 0.45f)
-            tv.setTypeface(tv.typeface, Typeface.BOLD)
-            tv.setTextColor(Color.WHITE)
-            tv.gravity = Gravity.CENTER
-            tv.setBackgroundColor(ContactUi.colorFor(k))
-            tv.setPadding(0, 0, 0, dp(28))
-            card.addView(tv, FrameLayout.LayoutParams(MATCH, MATCH))
+    private fun cell(k: Contact): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContactUi.rounded(Color.WHITE, dp(20))
+            clipToOutline = true
+            elevation = dp(3).toFloat()
         }
-
-        val name = TextView(this)
-        name.text = k.name
-        name.textSize = 20f
-        name.setTypeface(name.typeface, Typeface.BOLD)
-        name.setTextColor(Color.parseColor("#3E2723"))
-        name.gravity = Gravity.CENTER
-        name.maxLines = 2
-        name.ellipsize = TextUtils.TruncateAt.END
-        name.setBackgroundColor(Color.WHITE)
-        name.setPadding(dp(6), dp(6), dp(6), dp(6))
-        card.addView(name, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-
+        card.addView(ContactUi.fill(this, k), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        card.addView(TextView(this).apply {
+            text = k.name.uppercase()
+            textSize = 20f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(MATCH, dp(58)))
         card.setOnClickListener { confirm(k) }
         return card
     }
