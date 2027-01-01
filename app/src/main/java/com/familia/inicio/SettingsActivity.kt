@@ -769,14 +769,57 @@ class SettingsActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun pickContact() {
+        val existing = Prefs.contacts(this)
+        val candidates = mutableListOf<Contact>()
         try {
-            startActivityForResult(
-                Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI),
-                reqPick
-            )
+            val phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+            contentResolver.query(phone, arrayOf(
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            ), null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val number = cursor.getString(2) ?: continue
+                    val k = Contact(cursor.getLong(0), cursor.getString(1) ?: "Sin nombre", number)
+                    if (existing.none { it.id == k.id && it.number == k.number }) candidates.add(k)
+                }
+            }
         } catch (e: Exception) {
-            toast("No se puede abrir la agenda")
+            toast("No se puede leer la agenda. Revisa los permisos.")
+            return
         }
+        val items = candidates.distinctBy { it.id to it.number }.sortedBy { it.name.lowercase() }
+        val selected = mutableSetOf<Contact>()
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val search = EditText(this).apply { hint = "Buscar contacto"; setSingleLine(true) }
+        layout.addView(search)
+        val list = android.widget.ListView(this).apply { choiceMode = android.widget.ListView.CHOICE_MODE_MULTIPLE }
+        layout.addView(list, LinearLayout.LayoutParams(MATCH, dp(320)))
+        var visible = items
+        fun draw(query: String) {
+            visible = items.filter { it.name.contains(query, true) || it.number.contains(query) }
+            list.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice,
+                visible.map { it.name + "\n" + it.number })
+            list.clearChoices()
+            visible.forEachIndexed { index, k -> list.setItemChecked(index, k in selected) }
+        }
+        list.setOnItemClickListener { _, _, position, _ ->
+            val k = visible[position]
+            if (list.isItemChecked(position)) selected.add(k) else selected.remove(k)
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { draw(s.toString()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        draw("")
+        AlertDialog.Builder(this).setTitle("Añadir favoritos").setView(layout)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Añadir") { _, _ ->
+                existing.addAll(items.filter { it in selected })
+                Prefs.setContacts(this, existing)
+                render()
+            }.show()
     }
 
     @Suppress("DEPRECATION")
