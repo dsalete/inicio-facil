@@ -186,7 +186,11 @@ object Tiles {
 
     /** Todos los botones (sin Ajustes) en el orden elegido; los nuevos se añaden al final. */
     fun ordered(c: Context): List<Tile> {
-        val every = all + custom(c)
+        val every = all + custom(c) + Prefs.webShortcuts(c).map { w ->
+            Tile(w.id, w.name, "🌐", 0xFF1565C0.toInt()) {
+                Intent(Intent.ACTION_VIEW, Uri.parse(w.url))
+            }
+        }
         val byId = every.associateBy { it.id }
         val result = Prefs.tileOrder(c).mapNotNull { byId[it] }.toMutableList()
         for (t in every) {
