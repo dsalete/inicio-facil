@@ -827,41 +827,62 @@ class SettingsActivity : Activity() {
 
         val p1 = panel()
         p1.addView(label("Tamaño del texto", 20f, true))
-        p1.addView(label("Los nombres de los botones y la fecha.", 14f, false, soft))
-        val sizes = listOf(15f, 19f, 23f)
+        p1.addView(label("Ajusta los nombres de Inicio y Favoritos.", 14f, false, soft))
+
         val preview = rowOf()
-        val samples = listOf("📞\nLLAMAR", "📷\nCÁMARA").map { title ->
-            label(title, sizes[Prefs.textSize(this).coerceIn(0, 2)], true).apply {
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = ContactUi.rounded(0xFF1565C0.toInt(), dp(12))
-                preview.addView(this, LinearLayout.LayoutParams(0, dp(100), 1f).apply {
-                    setMargins(dp(4), dp(4), dp(4), dp(4))
-                })
-            }
+        val homeCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = ContactUi.rounded(Prefs.accent(this@SettingsActivity), dp(12))
+            setPadding(dp(6), dp(8), dp(6), dp(8))
         }
+        homeCard.addView(label("Inicio", 13f, true, Color.WHITE).apply { gravity = Gravity.CENTER })
+        homeCard.addView(label("📞", 30f).apply { gravity = Gravity.CENTER; setTextColor(Color.WHITE) })
+        val homeName = label("LLAMAR", 22f, true, Color.WHITE).apply { gravity = Gravity.CENTER }
+        homeCard.addView(homeName)
+        preview.addView(homeCard, LinearLayout.LayoutParams(0, dp(136), 1f).apply {
+            setMargins(dp(4), dp(4), dp(4), dp(4))
+        })
+
+        val favoriteCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = ContactUi.rounded(Color.WHITE, dp(12))
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+        }
+        favoriteCard.addView(label("Favorito", 13f, true, soft).apply { gravity = Gravity.CENTER })
+        favoriteCard.addView(label("👤", 30f).apply { gravity = Gravity.CENTER })
+        val favoriteName = label("ANA PÉREZ", 20f, true, Color.BLACK).apply { gravity = Gravity.CENTER }
+        favoriteCard.addView(favoriteName)
+        preview.addView(favoriteCard, LinearLayout.LayoutParams(0, dp(136), 1f).apply {
+            setMargins(dp(4), dp(4), dp(4), dp(4))
+        })
+
+        val initialPercent = Prefs.textScalePercent(this)
         val slider = android.widget.SeekBar(this).apply {
-            max = 2
-            progress = Prefs.textSize(this@SettingsActivity).coerceIn(0, 2)
+            max = 14
+            progress = ((initialPercent - 80) / 5).coerceIn(0, 14)
         }
-        val sizeLabel = label(listOf("Pequeño", "Normal", "Grande")[slider.progress], 16f)
+        val sizeLabel = label("$initialPercent%", 16f, true)
         p1.addView(slider)
         p1.addView(sizeLabel)
         p1.addView(preview)
         slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) Prefs.setTextSize(this@SettingsActivity, progress)
-                samples.forEach { it.textSize = sizes[progress] }
-                sizeLabel.text = listOf("Pequeño", "Normal", "Grande")[progress]
+                val percent = 80 + progress * 5
+                if (fromUser) Prefs.setTextScalePercent(this@SettingsActivity, percent)
+                val scale = percent / 100f
+                homeName.textSize = 22f * scale
+                favoriteName.textSize = 20f * scale
+                sizeLabel.text = "$percent%"
             }
             override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
         })
         p1.addView(bigButton("Restablecer", Prefs.accent(this)) {
-            Prefs.setTextSize(this, 1)
-            slider.progress = 1
+            Prefs.setTextScalePercent(this, 100)
+            slider.progress = 4
         })
-
     }
 
     private fun renderHint() {
