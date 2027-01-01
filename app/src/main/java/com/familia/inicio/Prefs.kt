@@ -119,6 +119,18 @@ object Prefs {
         false
     }
 
+    val DEFAULT_BACKGROUND = 0xFFFFF8E1.toInt()
+    val DEFAULT_ACCENT = 0xFF6D4C41.toInt()
+
+    fun background(c: Context): Int = sp(c).getInt("appearance_background", DEFAULT_BACKGROUND)
+    fun accent(c: Context): Int = sp(c).getInt("appearance_accent", DEFAULT_ACCENT)
+    fun setBackground(c: Context, color: Int) =
+        sp(c).edit().putInt("appearance_background", color or 0xFF000000.toInt()).apply()
+    fun setAccent(c: Context, color: Int) =
+        sp(c).edit().putInt("appearance_accent", color or 0xFF000000.toInt()).apply()
+    fun resetAppearance(c: Context) =
+        sp(c).edit().remove("appearance_background").remove("appearance_accent").apply()
+
     /** Indicador nuevo: no modifica preferencias de versiones anteriores. */
     fun scrollHint(c: Context): Boolean = sp(c).getBoolean("scroll_hint", true)
     fun setScrollHint(c: Context, v: Boolean) =
