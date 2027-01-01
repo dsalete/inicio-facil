@@ -522,15 +522,23 @@ class SettingsActivity : Activity() {
             })
         } else {
             val p = panel()
-            contacts.forEachIndexed { i, k ->
-                if (i > 0) divider(p)
+            contacts.chunked(2).forEachIndexed { rowIndex, pair ->
                 val row = rowOf()
-                row.addView(ContactUi.avatar(this, k, dp(52)), LinearLayout.LayoutParams(dp(52), dp(52)))
-                row.addView(label(k.favoriteName, 18f, true).apply { maxLines = 2 },
-                    LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(10) })
-                addRound(row, roundButton("▲", Color.parseColor("#78909C")) { moveContact(contacts, i, -1) })
-                addRound(row, roundButton("▼", Color.parseColor("#78909C")) { moveContact(contacts, i, 1) })
-                addRound(row, roundButton("✎", Prefs.accent(this)) {
+                pair.forEachIndexed { col, k ->
+                    val i = rowIndex * 2 + col
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = ContactUi.rounded(0xFFF3F3F3.toInt(), dp(12))
+                        setPadding(dp(6), dp(6), dp(6), dp(6))
+                    }
+                    val controls = rowOf()
+                    val handle = label("☰", 24f, true)
+                    controls.addView(handle, LinearLayout.LayoutParams(0, dp(40), 1f))
+                    handle.setOnLongClickListener {
+                        handle.startDragAndDrop(android.content.ClipData.newPlainText("favorite", i.toString()),
+                            View.DragShadowBuilder(card), i, 0)
+                    }
+                controls.addView(roundButton("✎", Prefs.accent(this)) {
                     val input = EditText(this).apply {
                         setSingleLine(true)
                         hint = k.name
@@ -555,6 +563,32 @@ class SettingsActivity : Activity() {
                         }
                         .setNegativeButton("Cancelar", null).show()
                 })
+                    card.addView(controls)
+                    card.addView(ContactUi.fill(this, k), LinearLayout.LayoutParams(MATCH, dp(100)))
+                    card.addView(label(k.favoriteName, 16f, true).apply {
+                        gravity = Gravity.CENTER
+                        maxLines = 2
+                    }, LinearLayout.LayoutParams(MATCH, dp(48)))
+                    card.setOnDragListener { _, event ->
+                        when (event.action) {
+                            android.view.DragEvent.ACTION_DRAG_STARTED -> event.localState is Int
+                            android.view.DragEvent.ACTION_DROP -> {
+                                val from = event.localState as? Int
+                                if (from != null && from in contacts.indices && from != i) {
+                                    contacts.add(i, contacts.removeAt(from))
+                                    Prefs.setContacts(this, contacts)
+                                    render()
+                                }
+                                true
+                            }
+                            else -> true
+                        }
+                    }
+                    row.addView(card, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                        setMargins(dp(4), dp(4), dp(4), dp(4))
+                    })
+                }
+                if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, WRAP, 1f))
                 p.addView(row)
             }
         }
