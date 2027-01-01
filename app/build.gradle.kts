@@ -1,3 +1,5 @@
+import java.time.Instant
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,7 +8,7 @@ plugins {
 // En GitHub Actions: número de ejecución (sube solo en cada compilación) y clave de firma fija.
 val runNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val keystorePath: String? = System.getenv("KEYSTORE_FILE")
-val buildDate = java.time.Instant.now().toString()
+val buildDate = Instant.now().toString()
 
 android {
     namespace = "com.familia.inicio"
