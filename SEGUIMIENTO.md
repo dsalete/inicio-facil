@@ -78,3 +78,5 @@ P03–P04 antes de implementación. 01/07/17/24 antes de pantallas. 19/20/45 jun
 ## Registro
 - Diseño aprobado; no se ha compilado ni validado en dispositivo. No marcar tareas por mera existencia parcial de código.
 - Los valores de ejemplo de los bocetos no son datos reales ni restricciones definitivas.
+
+- Validación de referencia: ejecución 53144268428, versión 1.0.8, compilación y firma correctas, publicación omitida. P03 y P04 parcialmente verificadas; falta inventario de preferencias y recuperación. Sin pruebas en dispositivo.
