@@ -92,6 +92,21 @@ object Weather {
         val now = System.currentTimeMillis()
         val wait = if (lastFailed) RETRY_MS else EVERY_MS
         if (!force && now - lastAttempt < wait) return
+        val fixed = Prefs.fixedPlace(app)
+        if (fixed.isNotBlank()) {
+            running = true
+            lastAttempt = now
+            Thread {
+                val ok = try {
+                    val address = Geocoder(app, Locale("es")).getFromLocationName(fixed, 1)?.firstOrNull()
+                        ?: throw Exception("Localidad no encontrada")
+                    fetch(app, address.latitude, address.longitude, fixed)
+                    true
+                } catch (e: Exception) { false }
+                main.post { finish(ok, done) }
+            }.start()
+            return
+        }
         val knownPlace = Prefs.lat(app) != null
         if (!hasPermission(app) && !knownPlace) return
         running = true
@@ -204,7 +219,7 @@ object Weather {
 
     /** Descarga el tiempo (hilo secundario) y lo guarda. Lanza excepción si falla. */
     @Suppress("DEPRECATION")
-    private fun fetch(ctx: Context, lat: Double, lon: Double) {
+    private fun fetch(ctx: Context, lat: Double, lon: Double, fixed: String = "") {
         val url = String.format(
             Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
@@ -247,9 +262,9 @@ object Weather {
             .put("code", cur.getInt("weather_code"))
             .put("day", cur.optInt("is_day", 1) == 1)
             .put("d0", day(0))
-            .put("place", place)
+            .put("place", fixed.ifBlank { place })
             .put("time", System.currentTimeMillis())
         if (d.getJSONArray("weather_code").length() > 1) out.put("d1", day(1))
-        Prefs.setWeather(ctx, out.toString())
+        if (Prefs.fixedPlace(ctx) == fixed) Prefs.setWeather(ctx, out.toString())
     }
 }
