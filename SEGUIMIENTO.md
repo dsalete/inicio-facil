@@ -1,5 +1,5 @@
 # Seguimiento — Inicio Fácil v2
-Diseño aprobado. Implementación pendiente de autorización. Rama exclusiva: desarrollo-v2. No publicar ni fusionar main. Planificar en Instant; esfuerzo B=bajo, M=medio, A=alto, modelo más económico disponible. Todas las tareas sin marcar están pendientes de implementación o verificación. Registrar por tarea commit, pruebas y resultado antes de marcarla.
+Diseño aprobado. Implementación autorizada; publicación y fusión requieren autorización expresa. Rama exclusiva: desarrollo-v2. No publicar ni fusionar main. Planificar en Instant; esfuerzo B=bajo, M=medio, A=alto, modelo más económico disponible. Todas las tareas sin marcar están pendientes de implementación o verificación. Registrar por tarea commit, pruebas y resultado antes de marcarla.
 
 ## Preparación
 - [x] P01 Crear rama desarrollo-v2 desde main.
@@ -65,6 +65,8 @@ Diseño aprobado. Implementación pendiente de autorización. Rama exclusiva: de
 - [ ] 53 Información y actualizaciones unificadas: icono real, versión, estado, búsqueda manual, última comprobación, auto activado por defecto cada 12 h, historial/novedades, descarga e instalación según permisos; conservar sistema GitHub sin enlace visible al repositorio (M).
 - [ ] 54 Información técnica: compilación, fecha publicación, modelo, Android, copiar diagnóstico sin PIN, contactos, teléfonos ni datos personales (B).
 
+- [ ] 60 Apariencia: apartado en Personalización; fondo y acento configurables, paleta y color personalizado, vista previa, guardado automático, contraste legible, restablecer originales. Conservar colores individuales de accesos. (M)
+
 ## Integración y publicación
 - [ ] 55 Migrar preferencias sin perder PIN, favoritos, orden, accesos, URL, ajustes ni datos existentes; conservar firma e identificador; probar actualización sobre copia de versión estable (A).
 - [ ] 56 Pruebas UI: tamaños de pantalla y texto, scroll, nombres largos, arrastre, persistencia tras reinicio, permisos denegados, navegación y accesibilidad (M).
@@ -84,3 +86,6 @@ P03–P04 antes de implementación. 01/07/17/24 antes de pantallas. 19/20/45 jun
 ## Inventario de preferencias verificado en Prefs.kt
 Almacén privado SharedPreferences inicio. Mantener claves y tipos: pin (String), show_<id> (Boolean), text_size (Int 0/1/2), debounce_ms (Long, milisegundos), games_url (String), update_auto (Boolean), update_last_check (Long), tile_order (String CSV), custom_apps (JSON con pkg/label), contacts (JSON con id/name/number), weather (String JSON), lat/lon (Long bits Double), game_icon_stamp (String).
 Migración propuesta: añadir claves nuevas sin borrar las anteriores; alias opcional por contacto, metadatos de accesos separados, tamaño porcentual nuevo con equivalencia de los tres valores antiguos tras revisar UI. Mantener URL de Juegos y orden. No cambiar identificador ni firma. No registrar valores personales. Probar lectura de datos antiguos y escritura compatible. Los lectores JSON actuales silencian excepciones: no sobrescribir datos si la lectura falla. Recuperación: conservar APK estable y preparar compilación de código estable con versionCode superior si es necesario revertir; verificar compatibilidad de datos antes de instalar. No se ha probado aún actualización real ni recuperación.
+
+- Compilación 11 (53155625095): éxito, APK guardado, publicación omitida. Protección de listas y preferencia scroll_hint implementadas; falta aviso de error y pruebas reales.
+- Inicio: fecha encima del reloj y scroll (37a7058), indicador animado (c570d0f); Ajustes: cabecera fija (e413b20). Pendientes validaciones de compilación y dispositivo.
