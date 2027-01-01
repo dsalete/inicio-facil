@@ -467,44 +467,119 @@ class SettingsActivity : Activity() {
     }
 
     private fun renderTiles() {
-        backBar("Botones de inicio")
-        box.addView(label("Activa o apaga cada botón y cámbialos de sitio con ▲ y ▼. " +
-            "Ajustes siempre va el último.", 15f, false, soft).apply {
-            setPadding(0, dp(10), 0, 0)
-        })
+        backBar("Accesos directos")
+        box.addView(label("Arrastra desde ☰ para ordenar. Pulsa ✎ para editar.", 15f, false, soft))
         val tiles = Tiles.ordered(this)
         val p = panel()
-        tiles.forEachIndexed { i, t ->
-            if (i > 0) divider(p)
+        (tiles + Tiles.settings).chunked(2).forEachIndexed { rowIndex, pair ->
             val row = rowOf()
-            row.addView(tileIcon(t), LinearLayout.LayoutParams(dp(48), dp(48)))
-            val name = label(t.label, 18f, true).apply {
-                maxLines = 2
-                alpha = if (Prefs.visible(this@SettingsActivity, t.id)) 1f else 0.4f
-            }
-            row.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(10) })
-            row.addView(Switch(this).apply {
-                isChecked = Prefs.visible(this@SettingsActivity, t.id)
-                setOnCheckedChangeListener { _, v ->
-                    Prefs.setVisible(this@SettingsActivity, t.id, v)
-                    name.alpha = if (v) 1f else 0.4f
+            pair.forEachIndexed { col, t ->
+                val i = rowIndex * 2 + col
+                val fixed = t.id == Tiles.settings.id
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = ContactUi.rounded(0xFFF3F3F3.toInt(), dp(12))
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
                 }
-            })
-            addRound(row, roundButton("▲", Color.parseColor("#78909C")) { moveTile(tiles, i, -1) })
-            addRound(row, roundButton("▼", Color.parseColor("#78909C")) { moveTile(tiles, i, 1) })
-            if (t.pkg != null) {
-                // Las apps añadidas se pueden quitar del todo.
-                addRound(row, roundButton("✕", Color.parseColor("#C62828")) {
+                val controls = rowOf()
+                if (!fixed) {
+                    val handle = label("☰", 24f, true)
+                    controls.addView(handle, LinearLayout.LayoutParams(0, dp(40), 1f))
+                    handle.setOnLongClickListener {
+                        handle.startDragAndDrop(android.content.ClipData.newPlainText("tile", i.toString()),
+                            View.DragShadowBuilder(card), i, 0)
+                    }
+                    controls.addView(roundButton("✎", Prefs.accent(this)) { editTile(t) })
+                    card.setOnDragListener { _, event ->
+                        when (event.action) {
+                            android.view.DragEvent.ACTION_DRAG_STARTED -> event.localState is Int
+                            android.view.DragEvent.ACTION_DROP -> {
+                                val from = event.localState as? Int
+                                if (from != null && from in tiles.indices && i in tiles.indices && from != i) {
+                                    val ids = tiles.map { it.id }.toMutableList()
+                                    ids.add(i, ids.removeAt(from))
+                                    Prefs.setTileOrder(this, ids)
+                                    render()
+                                }
+                                true
+                            }
+                            else -> true
+                        }
+                    }
+                } else controls.addView(label("Fijo", 14f))
+                card.addView(controls)
+                card.addView(tileIcon(t), LinearLayout.LayoutParams(MATCH, dp(72)))
+                card.addView(label(t.label, 17f, true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    alpha = if (fixed || Prefs.visible(this@SettingsActivity, t.id)) 1f else 0.4f
+                }, LinearLayout.LayoutParams(MATCH, dp(48)))
+                row.addView(card, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                })
+            }
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, WRAP, 1f))
+            p.addView(row)
+        }
+        addBig(bigButton("Dirección de Juegos", Prefs.accent(this)) { go("more") })
+        addBig(bigButton("＋ Añadir aplicación", 0xFF1565C0.toInt()) { showAppPicker() })
+    }
+
+    private fun editTile(t: Tile) {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val name = EditText(this).apply { hint = "Nombre"; setText(t.label); setSingleLine(true) }
+        val emoji = EditText(this).apply { hint = "Icono (emoji)"; setText(t.emoji); setSingleLine(true) }
+        val original = Switch(this).apply { text = "Icono original"; isChecked = Prefs.tileOriginal(this@SettingsActivity, t.id) }
+        val visible = Switch(this).apply { text = "Mostrar en Inicio"; isChecked = Prefs.visible(this@SettingsActivity, t.id) }
+        val preview = label(t.label, 22f, true).apply { gravity = Gravity.CENTER }
+        var color = t.color
+        fun refresh() {
+            preview.text = emoji.text.toString() + "\n" + name.text.toString()
+            preview.background = ContactUi.rounded(color, dp(14))
+            preview.setTextColor(if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE)
+        }
+        fields.addView(name)
+        fields.addView(emoji)
+        fields.addView(original)
+        fields.addView(visible)
+        fields.addView(preview, LinearLayout.LayoutParams(MATCH, dp(92)))
+        val palette = rowOf()
+        listOf(0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFFC62828.toInt(),
+            0xFF6A1B9A.toInt(), 0xFFE65100.toInt(), 0xFF37474F.toInt()).forEach { v ->
+            palette.addView(roundButton("●", v) { color = v; refresh() })
+        }
+        fields.addView(palette)
+        val watcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refresh() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        }
+        name.addTextChangedListener(watcher)
+        emoji.addTextChangedListener(watcher)
+        refresh()
+        val dialog = AlertDialog.Builder(this).setTitle("Editar acceso").setView(fields)
+            .setPositiveButton("Guardar") { _, _ ->
+                Prefs.setTileStyle(this, t.id, name.text.toString().trim(), emoji.text.toString(), color, original.isChecked)
+                Prefs.setVisible(this, t.id, visible.isChecked)
+                render()
+            }
+            .setNeutralButton("Restablecer") { _, _ -> Prefs.resetTileStyle(this, t.id); render() }
+            .setNegativeButton("Cancelar", null)
+        if (t.pkg != null) fields.addView(bigButton("Quitar acceso", 0xFFC62828.toInt()) {
+            AlertDialog.Builder(this).setTitle("¿Quitar acceso?")
+                .setMessage("La aplicación seguirá instalada.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Quitar") { _, _ ->
                     val list = Prefs.customApps(this)
                     list.removeAll { it.pkg == t.pkg }
                     Prefs.setCustomApps(this, list)
                     render()
-                })
-            }
-            p.addView(row)
-        }
-        addBig(bigButton("Dirección de Juegos", Prefs.accent(this)) { go("more") })
-        addBig(bigButton("＋  Añadir app", 0xFF1565C0.toInt()) { showAppPicker() })
+                }.show()
+        })
+        dialog.show()
     }
 
     // ---------- Contactos ----------
