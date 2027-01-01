@@ -227,7 +227,7 @@ class ContactsActivity : Activity() {
         }
         card.addView(ContactUi.fill(this, k), LinearLayout.LayoutParams(MATCH, 0, 1f))
         card.addView(TextView(this).apply {
-            text = k.name.uppercase()
+            text = k.favoriteName
             textSize = 20f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.BLACK)
@@ -255,7 +255,7 @@ class ContactsActivity : Activity() {
                 LinearLayout.LayoutParams(size, size)
             )
             addView(TextView(context).apply {
-                text = "¿Quieres llamar a ${k.name}?"
+                text = "¿Quieres llamar a ${k.alias.ifBlank { k.name }}?"
                 textSize = 26f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor("#3E2723"))
