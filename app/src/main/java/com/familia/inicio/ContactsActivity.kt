@@ -2,6 +2,8 @@ package com.familia.inicio
 
 import android.Manifest
 import android.app.Activity
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -35,8 +37,57 @@ class ContactsActivity : Activity() {
     private val perPage = 6
     private var page = 0
     private var lastTap = 0L
+    private var activeScroll: android.widget.ScrollView? = null
+    private var hintAnimator: ObjectAnimator? = null
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    override fun onPause() {
+        hintAnimator?.cancel()
+        hintAnimator = null
+        super.onPause()
+    }
+
+    private fun addScrollHint(root: LinearLayout, scroll: android.widget.ScrollView, textColor: Int) {
+        hintAnimator?.cancel()
+        hintAnimator = null
+        activeScroll = scroll
+        if (!Prefs.scrollHint(this)) return
+
+        val hint = TextView(this).apply {
+            text = "⌄⌄  Desliza hacia abajo"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            visibility = View.INVISIBLE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(hint, LinearLayout.LayoutParams(MATCH, dp(36)))
+
+        fun update() {
+            if (activeScroll !== scroll || isFinishing || isDestroyed) return
+            if (scroll.canScrollVertically(1)) {
+                hint.visibility = View.VISIBLE
+                if (hintAnimator == null) {
+                    hintAnimator = ObjectAnimator.ofFloat(hint, "translationY", 0f, dp(4).toFloat()).apply {
+                        duration = 700
+                        repeatCount = ValueAnimator.INFINITE
+                        repeatMode = ValueAnimator.REVERSE
+                        start()
+                    }
+                }
+            } else {
+                hint.visibility = View.INVISIBLE
+                hintAnimator?.cancel()
+                hintAnimator = null
+                hint.translationY = 0f
+            }
+        }
+
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> update() }
+        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
+        scroll.post { update() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +135,8 @@ class ContactsActivity : Activity() {
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = android.widget.ScrollView(this).apply { addView(grid) }
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val background = Prefs.background(this)
+        addScrollHint(root, scroll, if (Color.luminance(background) > 0.179f) Color.BLACK else Color.WHITE)
         grid.addView(button("Todos los contactos", 0xFF1565C0.toInt()) { showAgenda() },
             LinearLayout.LayoutParams(MATCH, dp(58)))
         val contacts = Prefs.contacts(this)
@@ -123,8 +176,9 @@ class ContactsActivity : Activity() {
         }
         root.addView(search)
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(android.widget.ScrollView(this).apply { addView(rows) },
-            LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val scroll = android.widget.ScrollView(this).apply { addView(rows) }
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        addScrollHint(root, scroll, Color.BLACK)
         val contacts = mutableListOf<Contact>()
         try {
             val p = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
