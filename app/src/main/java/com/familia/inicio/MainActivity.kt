@@ -123,7 +123,7 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            setBackgroundColor(Prefs.background(this@MainActivity))
         }
 
         // Fecha encima de la hora.
@@ -134,13 +134,13 @@ class MainActivity : Activity() {
         val time = TextView(this).apply {
             textSize = if (landscape) 56f else 84f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#3E2723"))
+            setTextColor(if (Color.luminance(Prefs.background(this@MainActivity)) > 0.179f) Color.BLACK else Color.WHITE)
             gravity = Gravity.CENTER
             includeFontPadding = false
         }
         val date = TextView(this).apply {
             textSize = 28f * scale
-            setTextColor(Color.parseColor("#5D4037"))
+            setTextColor(if (Color.luminance(Prefs.background(this@MainActivity)) > 0.179f) Color.BLACK else Color.WHITE)
             gravity = Gravity.CENTER
         }
         header.addView(date)
@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         homeScroll = scroll
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            setBackgroundColor(Prefs.background(this@MainActivity))
             fitsSystemWindows = true
         }
         scroll.fitsSystemWindows = false
@@ -192,7 +192,7 @@ class MainActivity : Activity() {
             text = "⌄⌄  Desliza hacia abajo"
             textSize = 18f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#5D4037"))
+            setTextColor(if (Color.luminance(Prefs.background(this@MainActivity)) > 0.179f) Color.BLACK else Color.WHITE)
             visibility = View.INVISIBLE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -254,7 +254,8 @@ class MainActivity : Activity() {
     /** Un botón: icono grande (el original de la app) arriba y el nombre debajo, siempre visibles. */
     private fun tileView(t: Tile, scale: Float): View {
         if (t.id == "tiempo") return weatherTile(t, scale)
-        val bg = ContactUi.rounded(t.color, dp(24))
+        val tileColor = if (t.id == Tiles.settings.id) Prefs.accent(this) else t.color
+        val bg = ContactUi.rounded(tileColor, dp(24))
         val ripple = RippleDrawable(
             ColorStateList.valueOf(Color.argb(90, 255, 255, 255)), bg, null
         )
@@ -297,7 +298,7 @@ class MainActivity : Activity() {
         label.text = t.label
         label.textSize = 22f * scale
         label.setTypeface(label.typeface, Typeface.BOLD)
-        label.setTextColor(Color.WHITE)
+        label.setTextColor(if (Color.luminance(tileColor) > 0.179f) Color.BLACK else Color.WHITE)
         label.gravity = Gravity.CENTER
         label.maxLines = 1
         label.ellipsize = TextUtils.TruncateAt.END
