@@ -1,5 +1,7 @@
 package com.familia.inicio
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -43,6 +45,7 @@ class MainActivity : Activity() {
     private var lastTap = 0L
     private var homeScroll: ScrollView? = null
     private var savedScroll = 0
+    private var hintAnimator: ObjectAnimator? = null
     private val handler = Handler(Looper.getMainLooper())
     private var timeView: TextView? = null
     private var dateView: TextView? = null
@@ -74,6 +77,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        hintAnimator?.cancel()
+        hintAnimator = null
         handler.removeCallbacks(ticker)
     }
 
@@ -109,6 +114,8 @@ class MainActivity : Activity() {
         }
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+        hintAnimator?.cancel()
+        hintAnimator = null
         val previousScroll = homeScroll?.scrollY ?: savedScroll
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -174,7 +181,44 @@ class MainActivity : Activity() {
 
         scroll.addView(root, ScrollView.LayoutParams(MATCH, WRAP))
         homeScroll = scroll
-        setContentView(scroll)
+        val screen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#FFF8E1"))
+            fitsSystemWindows = true
+        }
+        scroll.fitsSystemWindows = false
+        screen.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val hint = TextView(this).apply {
+            text = "⌄⌄  Desliza hacia abajo"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#5D4037"))
+            visibility = View.INVISIBLE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        if (Prefs.scrollHint(this)) {
+            screen.addView(hint, LinearLayout.LayoutParams(MATCH, dp(36)))
+            fun updateHint() {
+                if (homeScroll !== scroll || !resumed) return
+                val show = scroll.canScrollVertically(1)
+                hint.visibility = if (show) View.VISIBLE else View.INVISIBLE
+                if (show && hintAnimator == null) {
+                    hintAnimator = ObjectAnimator.ofFloat(hint, "translationY", 0f, dp(4).toFloat()).apply {
+                        duration = 700
+                        repeatCount = ValueAnimator.INFINITE
+                        repeatMode = ValueAnimator.REVERSE
+                        start()
+                    }
+                } else if (!show) {
+                    hintAnimator?.cancel()
+                    hintAnimator = null
+                    hint.translationY = 0f
+                }
+            }
+            scroll.setOnScrollChangeListener { _, _, _, _, _ -> updateHint() }
+            scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateHint() }
+        }
+        setContentView(screen)
         scroll.post { if (homeScroll === scroll) scroll.scrollTo(0, previousScroll) }
     }
 
