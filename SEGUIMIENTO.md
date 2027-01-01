@@ -104,3 +104,4 @@ Revisión estática de la rama desarrollo-v2 en el commit 3db7a7b. Los cambios d
 - Tareas 55 y 58: no se ha probado actualización sobre copia de la versión estable ni recuperación/downgrade. El identificador de aplicación se mantiene en com.familia.inicio y la firma de Actions se configura con los secretos existentes; la compatibilidad real de datos y clave aún requiere comprobación.
 - Tareas 56–57: faltan pruebas en dispositivo de diseños, persistencia, permisos, llamadas, WhatsApp, clima sin red y actualizador. No se ha instalado esta compilación en el teléfono de producción.
 - Tarea 52: los accesos a Android usan intents de Ajustes, incluido selector de launcher; falta confirmar el flujo y mostrar cuál es el launcher actual.
+- Compilación 33 (53177337003), commit 3db7a7b: éxito; APK guardado como artefacto de Actions (881 KB); publicación omitida. Incluye el indicador de desplazamiento en Favoritos y Agenda. Sin instalación en el teléfono de producción.
