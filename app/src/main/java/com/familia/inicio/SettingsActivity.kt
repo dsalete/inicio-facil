@@ -522,7 +522,69 @@ class SettingsActivity : Activity() {
             p.addView(row)
         }
         addBig(bigButton("Dirección de Juegos", Prefs.accent(this)) { go("more") })
-        addBig(bigButton("＋ Añadir aplicación", 0xFF1565C0.toInt()) { showAppPicker() })
+        addBig(bigButton("＋ Añadir acceso", 0xFF1565C0.toInt()) {
+            AlertDialog.Builder(this).setTitle("Tipo de acceso")
+                .setItems(arrayOf("Aplicaciones instaladas", "Página web", "Funciones de Inicio Fácil")) { _, which ->
+                    when (which) {
+                        0 -> showAppPicker()
+                        1 -> editWeb(null)
+                        else -> {
+                            val hidden = Tiles.all.filter { !Prefs.visible(this, it.id) }
+                            if (hidden.isEmpty()) toast("Todas las funciones están visibles")
+                            else AlertDialog.Builder(this).setTitle("Mostrar función")
+                                .setItems(hidden.map { it.label }.toTypedArray()) { _, i ->
+                                    Prefs.setVisible(this, hidden[i].id, true); render()
+                                }.show()
+                        }
+                    }
+                }.show()
+        })
+    }
+
+    private fun editWeb(existing: Prefs.WebShortcut?) {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val name = EditText(this).apply { hint = "Nombre"; setText(existing?.name ?: ""); setSingleLine(true) }
+        val url = EditText(this).apply {
+            hint = "https://..."
+            setText(existing?.url ?: "")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        fields.addView(name)
+        fields.addView(url)
+        fun valid(): Boolean {
+            val uri = android.net.Uri.parse(url.text.toString().trim())
+            if (uri.scheme !in listOf("https", "http") || uri.host.isNullOrBlank()) {
+                url.error = "Introduce una dirección web válida"; return false
+            }
+            return true
+        }
+        fields.addView(bigButton("Probar enlace", Prefs.accent(this)) {
+            if (valid()) try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.text.toString().trim())))
+            } catch (e: Exception) { toast("No se puede abrir el enlace") }
+        })
+        val dialog = AlertDialog.Builder(this).setTitle("Página web").setView(fields)
+            .setPositiveButton("Guardar", null).setNegativeButton("Cancelar", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (name.text.toString().isBlank()) name.error = "Introduce un nombre"
+                else if (valid()) {
+                    val id = existing?.id ?: "web:" + java.util.UUID.randomUUID().toString()
+                    val items = Prefs.webShortcuts(this).toMutableList()
+                    val item = Prefs.WebShortcut(id, name.text.toString().trim(), url.text.toString().trim())
+                    val index = items.indexOfFirst { it.id == id }
+                    if (index >= 0) items[index] = item else items.add(item)
+                    Prefs.setWebShortcuts(this, items)
+                    dialog.dismiss()
+                    render()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun editTile(t: Tile) {
@@ -560,6 +622,8 @@ class SettingsActivity : Activity() {
         name.addTextChangedListener(watcher)
         emoji.addTextChangedListener(watcher)
         refresh()
+        val web = Prefs.webShortcuts(this).firstOrNull { it.id == t.id }
+        if (web != null) fields.addView(bigButton("Editar dirección web", Prefs.accent(this)) { editWeb(web) })
         val dialog = AlertDialog.Builder(this).setTitle("Editar acceso").setView(fields)
             .setPositiveButton("Guardar") { _, _ ->
                 Prefs.setTileStyle(this, t.id, name.text.toString().trim(), emoji.text.toString(), color, original.isChecked)
@@ -568,7 +632,7 @@ class SettingsActivity : Activity() {
             }
             .setNeutralButton("Restablecer") { _, _ -> Prefs.resetTileStyle(this, t.id); render() }
             .setNegativeButton("Cancelar", null)
-        if (t.pkg != null) fields.addView(bigButton("Quitar acceso", 0xFFC62828.toInt()) {
+        if (t.pkg != null || web != null) fields.addView(bigButton("Quitar acceso", 0xFFC62828.toInt()) {
             AlertDialog.Builder(this).setTitle("¿Quitar acceso?")
                 .setMessage("La aplicación seguirá instalada.")
                 .setNegativeButton("Cancelar", null)
@@ -576,6 +640,7 @@ class SettingsActivity : Activity() {
                     val list = Prefs.customApps(this)
                     list.removeAll { it.pkg == t.pkg }
                     Prefs.setCustomApps(this, list)
+                    if (web != null) Prefs.setWebShortcuts(this, Prefs.webShortcuts(this).filterNot { it.id == web.id })
                     render()
                 }.show()
         })
