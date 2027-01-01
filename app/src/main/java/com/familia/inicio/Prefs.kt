@@ -133,6 +133,20 @@ object Prefs {
     fun resetAppearance(c: Context) =
         sp(c).edit().remove("appearance_background").remove("appearance_accent").apply()
 
+    data class WebShortcut(val id: String, val name: String, val url: String)
+    fun webShortcuts(c: Context): List<WebShortcut> = try {
+        val arr = JSONArray(sp(c).getString("web_shortcuts", "[]") ?: "[]")
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            WebShortcut(o.getString("id"), o.getString("name"), o.getString("url"))
+        }
+    } catch (e: Exception) { emptyList() }
+    fun setWebShortcuts(c: Context, items: List<WebShortcut>) {
+        val arr = JSONArray()
+        items.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("url", it.url)) }
+        sp(c).edit().putString("web_shortcuts", arr.toString()).apply()
+    }
+
     fun tileName(c: Context, id: String, fallback: String): String =
         sp(c).getString("tile_name_$id", fallback)?.ifBlank { fallback } ?: fallback
     fun tileEmoji(c: Context, id: String, fallback: String): String =
