@@ -879,6 +879,9 @@ class SettingsActivity : Activity() {
             override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
         })
+        val initialScale = (80 + slider.progress * 5) / 100f
+        homeName.textSize = 22f * initialScale
+        favoriteName.textSize = 20f * initialScale
         p1.addView(bigButton("Restablecer", Prefs.accent(this)) {
             Prefs.setTextScalePercent(this, 100)
             slider.progress = 4
