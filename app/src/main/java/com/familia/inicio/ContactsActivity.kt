@@ -84,6 +84,8 @@ class ContactsActivity : Activity() {
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = android.widget.ScrollView(this).apply { addView(grid) }
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        grid.addView(button("Todos los contactos", 0xFF1565C0.toInt()) { showAgenda() },
+            LinearLayout.LayoutParams(MATCH, dp(58)))
         val contacts = Prefs.contacts(this)
         val cols = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 3 else 2
         contacts.chunked(cols).forEach { items ->
@@ -101,6 +103,118 @@ class ContactsActivity : Activity() {
             textSize = 20f
             setTextColor(if (Color.luminance(Prefs.background(this@ContactsActivity)) > 0.179f) Color.BLACK else Color.WHITE)
         })
+        grid.addView(button("Marcar número", 0xFF1565C0.toInt()) { showDialer() },
+            LinearLayout.LayoutParams(MATCH, dp(60)))
+        setContentView(root)
+    }
+
+    private fun showAgenda() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            fitsSystemWindows = true
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        root.addView(button("Agenda   ·   ← Volver", Prefs.accent(this)) { build() },
+            LinearLayout.LayoutParams(MATCH, dp(52)))
+        val search = android.widget.EditText(this).apply {
+            hint = "Buscar contacto"
+            setSingleLine(true)
+        }
+        root.addView(search)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(android.widget.ScrollView(this).apply { addView(rows) },
+            LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val contacts = mutableListOf<Contact>()
+        try {
+            val p = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+            contentResolver.query(p, arrayOf(
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            ), null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val number = cursor.getString(2) ?: continue
+                    contacts.add(Contact(cursor.getLong(0), cursor.getString(1) ?: "Sin nombre", number))
+                }
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "No se puede leer la agenda. Revisa los permisos.", Toast.LENGTH_LONG).show()
+        }
+        fun draw(query: String) {
+            rows.removeAllViews()
+            var letter = ""
+            contacts.distinctBy { it.id to it.number }.sortedBy { it.name.lowercase() }
+                .filter { it.name.contains(query, true) || it.number.contains(query) }.forEach { k ->
+                    val initial = k.name.firstOrNull()?.uppercase() ?: "#"
+                    if (initial != letter) {
+                        letter = initial
+                        rows.addView(TextView(this).apply { text = letter; textSize = 18f })
+                    }
+                    val row = LinearLayout(this).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(8), 0, dp(8))
+                    }
+                    row.addView(ContactUi.avatar(this, k, dp(48)), LinearLayout.LayoutParams(dp(48), dp(48)))
+                    row.addView(TextView(this).apply {
+                        text = k.name + "\n" + k.number
+                        textSize = 18f
+                        setTextColor(Color.BLACK)
+                        setPadding(dp(10), 0, 0, 0)
+                    }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    row.addView(TextView(this).apply { text = "☎"; textSize = 26f; setTextColor(0xFF1565C0.toInt()) })
+                    row.setOnClickListener { confirm(k) }
+                    rows.addView(row)
+                }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { draw(s.toString()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        draw("")
+        setContentView(root)
+    }
+
+    private fun showDialer() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        root.addView(button("Marcar   ·   ← Volver", Prefs.accent(this)) { build() },
+            LinearLayout.LayoutParams(MATCH, dp(52)))
+        var number = ""
+        val field = TextView(this).apply {
+            setSingleLine(true)
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER_VERTICAL
+            setAutoSizeTextTypeUniformWithConfiguration(12, 36, 1, TypedValue.COMPLEX_UNIT_SP)
+        }
+        val display = LinearLayout(this)
+        display.addView(field, LinearLayout.LayoutParams(0, dp(64), 1f))
+        val dial = button("Llamar", 0xFF1565C0.toInt()) { if (number.isNotEmpty()) call(Contact(0, number, number)) }
+        fun refresh() { field.text = number; dial.isEnabled = number.isNotEmpty(); dial.alpha = if (dial.isEnabled) 1f else 0.4f }
+        display.addView(button("⌫ Borrar", Prefs.accent(this)) {
+            number = number.dropLast(1); refresh()
+        }.apply { setOnLongClickListener { number = ""; refresh(); true } }, LinearLayout.LayoutParams(dp(115), dp(64)))
+        root.addView(display)
+        var lastKey = -1L
+        "123456789*0#".chunked(3).forEach { digits ->
+            val row = LinearLayout(this)
+            digits.forEach { digit ->
+                row.addView(button(digit.toString(), Prefs.accent(this)) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (lastKey < 0 || now - lastKey >= Prefs.debounceMs(this)) {
+                        number += digit; lastKey = now; refresh()
+                    }
+                }, LinearLayout.LayoutParams(0, MATCH, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+            }
+            root.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        }
+        root.addView(dial, LinearLayout.LayoutParams(MATCH, dp(64)))
+        refresh()
         setContentView(root)
     }
 
