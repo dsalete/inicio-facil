@@ -5,8 +5,11 @@ import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
@@ -15,6 +18,8 @@ import java.net.URL
 
 /** Una versión publicada: su número (el de la compilación) y la dirección del APK. */
 class UpdateInfo(val version: Int, val url: String)
+
+class ReleaseNote(val version: Int, val title: String, val date: String, val body: String)
 
 /**
  * Busca versiones nuevas en las Releases de GitHub, las descarga y lanza la instalación.
@@ -35,6 +40,40 @@ object Updater {
         } catch (e: Exception) {
             0
         }
+    }
+
+    @Suppress("DEPRECATION")
+    fun installedVersionName(ctx: Context): String = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "Desconocida"
+    } catch (e: Exception) { "Desconocida" }
+
+    fun hasInstallPermission(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
+
+    /** Carga las notas publicadas sin mostrar dirección del repositorio en la interfaz. */
+    fun releaseHistory(onLoaded: (List<ReleaseNote>?, Boolean) -> Unit) {
+        Thread {
+            val result = try {
+                val conn = URL("https://api.github.com/repos/$REPO/releases?per_page=10")
+                    .openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000
+                conn.readTimeout = 15000
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                conn.setRequestProperty("User-Agent", "InicioFacil")
+                try {
+                    if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val arr = org.json.JSONArray(body)
+                    (0 until arr.length()).mapNotNull { i ->
+                        val item = arr.getJSONObject(i)
+                        val version = item.optString("tag_name").removePrefix("v").toIntOrNull() ?: return@mapNotNull null
+                        ReleaseNote(version, item.optString("name").ifBlank { "Versión $version" },
+                            item.optString("published_at").take(10), item.optString("body").trim())
+                    }
+                } finally { conn.disconnect() }
+            } catch (e: Exception) { null }
+            Handler(Looper.getMainLooper()).post { onLoaded(result, result == null) }
+        }.start()
     }
 
     /** Última versión publicada, o null si no hay ninguna. Lanza excepción si no hay conexión. */
@@ -92,7 +131,7 @@ object Updater {
     }
 
     /** Comprueba si hay versión nueva. Con [manual] también avisa cuando no la hay o falla. */
-    fun check(act: Activity, manual: Boolean) {
+    fun check(act: Activity, manual: Boolean, onComplete: ((String) -> Unit)? = null) {
         Thread {
             var found: UpdateInfo? = null
             var failed = false
@@ -104,7 +143,14 @@ object Updater {
             val info = found
             act.runOnUiThread {
                 if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                if (!failed) Prefs.setLastUpdateCheck(act, System.currentTimeMillis())
+                Prefs.setLastUpdateCheck(act, System.currentTimeMillis())
+                val status = when {
+                    failed -> "No se pudo comprobar; revisa la conexión"
+                    info == null -> "No hay una versión publicada disponible"
+                    info.version > installedVersion(act) -> "Nueva versión ${info.version} disponible"
+                    else -> "Tienes la última versión"
+                }
+                Prefs.setLastUpdateStatus(act, status)
                 if (failed) {
                     if (manual) toast(act, "No se pudo comprobar. ¿Hay internet?")
                 } else if (info == null) {
@@ -114,6 +160,7 @@ object Updater {
                 } else if (manual) {
                     toast(act, "Ya tienes la última versión")
                 }
+                onComplete?.invoke(status)
             }
         }.start()
     }
@@ -155,7 +202,26 @@ object Updater {
         }.start()
     }
 
+    fun resumePendingInstall(act: Activity) {
+        if (!hasInstallPermission(act)) return
+        val path = Prefs.pendingUpdatePath(act) ?: return
+        val file = File(path)
+        Prefs.setPendingUpdatePath(act, null)
+        if (file.exists()) install(act, file)
+    }
+
     private fun install(act: Activity, file: File) {
+        if (!hasInstallPermission(act)) {
+            Prefs.setPendingUpdatePath(act, file.absolutePath)
+            try {
+                act.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${act.packageName}")))
+                toast(act, "Permite instalar actualizaciones y vuelve a Inicio fácil")
+            } catch (e: Exception) {
+                toast(act, "Android no permite abrir el ajuste de instalación")
+            }
+            return
+        }
         try {
             val installer = act.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -187,3 +253,4 @@ object Updater {
         }
     }
 }
+
