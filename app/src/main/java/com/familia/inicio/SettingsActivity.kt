@@ -743,13 +743,39 @@ class SettingsActivity : Activity() {
         val p1 = panel()
         p1.addView(label("Tamaño del texto", 20f, true))
         p1.addView(label("Los nombres de los botones y la fecha.", 14f, false, soft))
-        p1.addView(
-            chips(
-                listOf("Pequeño", "Normal", "Grande"),
-                Prefs.textSize(this).coerceIn(0, 2),
-                listOf(15f, 19f, 23f)
-            ) { Prefs.setTextSize(this, it) }
-        )
+        val sizes = listOf(15f, 19f, 23f)
+        val preview = rowOf()
+        val samples = listOf("📞\nLLAMAR", "📷\nCÁMARA").map { title ->
+            label(title, sizes[Prefs.textSize(this).coerceIn(0, 2)], true).apply {
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = ContactUi.rounded(0xFF1565C0.toInt(), dp(12))
+                preview.addView(this, LinearLayout.LayoutParams(0, dp(100), 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                })
+            }
+        }
+        val slider = android.widget.SeekBar(this).apply {
+            max = 2
+            progress = Prefs.textSize(this@SettingsActivity).coerceIn(0, 2)
+        }
+        val sizeLabel = label(listOf("Pequeño", "Normal", "Grande")[slider.progress], 16f)
+        p1.addView(slider)
+        p1.addView(sizeLabel)
+        p1.addView(preview)
+        slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) Prefs.setTextSize(this@SettingsActivity, progress)
+                samples.forEach { it.textSize = sizes[progress] }
+                sizeLabel.text = listOf("Pequeño", "Normal", "Grande")[progress]
+            }
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+        })
+        p1.addView(bigButton("Restablecer", Prefs.accent(this)) {
+            Prefs.setTextSize(this, 1)
+            slider.progress = 1
+        })
 
     }
 
@@ -771,12 +797,26 @@ class SettingsActivity : Activity() {
         val p2 = panel()
         p2.addView(label("Ignorar toques repetidos", 20f, true))
         p2.addView(label("Evita abrir algo dos veces por un toque doble sin querer.", 14f, false, soft))
-        p2.addView(
-            chips(
-                listOf("No", "½ s", "1 s", "2 s"),
-                times.indexOf(Prefs.debounceMs(this)).coerceAtLeast(0)
-            ) { Prefs.setDebounceMs(this, times[it]) }
-        )
+        val interval = label("", 16f, true)
+        fun updateInterval(index: Int) {
+            interval.text = "Intervalo: " + listOf("2 s", "1 s", "0,5 s", "Sin espera")[index]
+        }
+        val speed = android.widget.SeekBar(this).apply {
+            max = 3
+            progress = 3 - times.indexOf(Prefs.debounceMs(this@SettingsActivity)).coerceAtLeast(0)
+        }
+        p2.addView(label("🐢 Más lenta                         Más rápida 🐇", 14f))
+        p2.addView(speed)
+        p2.addView(interval)
+        updateInterval(speed.progress)
+        speed.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) Prefs.setDebounceMs(this@SettingsActivity, times[3 - progress])
+                updateInterval(progress)
+            }
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+        })
         var accepted = 0
         var ignored = 0
         var last = -1L
