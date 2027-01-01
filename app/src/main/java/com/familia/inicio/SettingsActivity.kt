@@ -763,23 +763,40 @@ class SettingsActivity : Activity() {
     }
 
     private fun changePin() {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = "Nuevo PIN (mínimo 4 cifras)"
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
         }
-        AlertDialog.Builder(this)
+        fun field(title: String): EditText = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = title
+            setSingleLine(true)
+            fields.addView(this)
+        }
+        val current = field("PIN actual")
+        val next = field("Nuevo PIN (mínimo 4 cifras)")
+        val repeat = field("Repite el nuevo PIN")
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Cambiar PIN")
-            .setView(input)
-            .setPositiveButton("Guardar") { _, _ ->
-                val p = input.text.toString()
-                if (p.length >= 4) {
-                    Prefs.setPin(this, p)
-                    toast("PIN cambiado")
-                } else {
-                    toast("Mínimo 4 cifras")
+            .setView(fields)
+            .setPositiveButton("Guardar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val p = next.text.toString()
+                when {
+                    current.text.toString() != Prefs.pin(this) -> current.error = "PIN incorrecto"
+                    p.length < 4 || !p.all { it in '0'..'9' } -> next.error = "Mínimo 4 cifras"
+                    p != repeat.text.toString() -> repeat.error = "Los PIN no coinciden"
+                    else -> {
+                        Prefs.setPin(this, p)
+                        toast("PIN cambiado")
+                        dialog.dismiss()
+                    }
                 }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        }
+        dialog.show()
     }
 }
