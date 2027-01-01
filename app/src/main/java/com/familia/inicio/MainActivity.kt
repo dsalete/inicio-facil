@@ -107,11 +107,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val scale = when (Prefs.textSize(this)) {
-            0 -> 0.85f
-            2 -> 1.2f
-            else -> 1f
-        }
+        val scale = Prefs.textScalePercent(this) / 100f
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         hintAnimator?.cancel()
